@@ -387,7 +387,7 @@ export default {
     if ((request.method === 'GET' || request.method === 'HEAD') && env.ASSETS) {
       const assetRes = await env.ASSETS.fetch(request);
       if (assetRes.status === 404 && request.method === 'GET' && !url.pathname.split('/').pop().includes('.')) {
-        const spaUrl = new URL('/index.html', url.origin);
+        const spaUrl = new URL('/', url.origin);
         return env.ASSETS.fetch(new Request(spaUrl.toString(), request));
       }
       return assetRes;

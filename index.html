@@ -133,6 +133,18 @@
     </div>
   </main>
 
+  <!-- Floating Left/Right Board Scroll Arrows -->
+  <button id="boardScrollLeftBtn" class="board-scroll-arrow board-scroll-arrow-left" type="button" aria-label="Scroll board left">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polyline points="15 18 9 12 15 6"></polyline>
+    </svg>
+  </button>
+  <button id="boardScrollRightBtn" class="board-scroll-arrow board-scroll-arrow-right" type="button" aria-label="Scroll board right">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </button>
+
   <!-- Floating "+ Post" Button (Padles Signature Canary Yellow Pill) -->
   <div id="new-post-button-container" class="floating-post-container">
     <button id="mainPostBtn" class="padlet-floating-post-btn" data-testid="surfaceAddPostButton" title="Start writing a new post" aria-label="Start writing a new post">
@@ -335,7 +347,41 @@
 
           <!-- Body / Notes Input -->
           <div class="composer-body-section">
-            <textarea id="composerBodyInput" class="composer-body-textarea" placeholder="Write something incredible..."></textarea>
+            <div class="composer-format-toolbar" id="composerFormatToolbar" role="toolbar" aria-label="Text formatting">
+              <div class="composer-format-group">
+                <button type="button" class="composer-format-btn" data-wysiwyg-cmd="bold" title="Bold (Ctrl+B)" aria-label="Bold"><strong>B</strong></button>
+                <button type="button" class="composer-format-btn" data-wysiwyg-cmd="italic" title="Italic (Ctrl+I)" aria-label="Italic"><em>I</em></button>
+                <button type="button" class="composer-format-btn" data-wysiwyg-cmd="strikeThrough" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
+                <span class="composer-format-divider" aria-hidden="true"></span>
+                <button type="button" class="composer-format-btn" data-wysiwyg-cmd="insertUnorderedList" title="Bullet list" aria-label="Bullet list">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="9" y1="6" x2="20" y2="6"></line>
+                    <line x1="9" y1="12" x2="20" y2="12"></line>
+                    <line x1="9" y1="18" x2="20" y2="18"></line>
+                    <circle cx="4" cy="6" r="1.2" fill="currentColor"></circle>
+                    <circle cx="4" cy="12" r="1.2" fill="currentColor"></circle>
+                    <circle cx="4" cy="18" r="1.2" fill="currentColor"></circle>
+                  </svg>
+                </button>
+                <button type="button" class="composer-format-btn" data-wysiwyg-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="10" y1="6" x2="21" y2="6"></line>
+                    <line x1="10" y1="12" x2="21" y2="12"></line>
+                    <line x1="10" y1="18" x2="21" y2="18"></line>
+                    <path d="M4 6h1v4"></path>
+                    <path d="M4 10h2"></path>
+                    <path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"></path>
+                  </svg>
+                </button>
+                <button type="button" class="composer-format-btn" data-wysiwyg-cmd="createLink" title="Insert link (Ctrl+K)" aria-label="Insert link">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                    <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div id="composerBodyInput" class="composer-body-textarea composer-body-editor card-text-content" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write something incredible..."></div>
           </div>
 
           <!-- Dynamic Custom Fields Inputs in Composer -->

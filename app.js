@@ -417,6 +417,8 @@ export class PadlesShelfApp {
     this.initLanding();
     this.initRouter();
     this.initSlideshow();
+    this.initHorizontalBoardScroll();
+    this.initComposerRichText();
     this.initShareDrawer();
     this.initSettingsDrawer();
     this.applyLoadedSettings();
@@ -558,6 +560,7 @@ export class PadlesShelfApp {
   }
 
   renderBoard() {
+    document.body.classList.remove('is-loading-board');
     // Dynamic Board Header, Title, Author & Wallpaper Synchronization
     const title = this.state.board?.title || this.state.boardTitle || this.state.title;
     const author = this.state.boardAuthor || this.state.author || this.state.board?.author;
@@ -609,6 +612,16 @@ export class PadlesShelfApp {
         </button>
       `;
 
+      const titleEl = headerBox.querySelector('.section-title-text');
+      if (titleEl) {
+        titleEl.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          if (this.isBoardOwner()) {
+            this.startInlineSectionRename(section.id);
+          }
+        });
+      }
+
       const menuBtn = headerBox.querySelector('.section-menu-btn');
       menuBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -643,6 +656,42 @@ export class PadlesShelfApp {
       });
       this.sectionsTrack.appendChild(sectionCol);
     });
+    this.syncBoardPermissionUI();
+  }
+
+  syncBoardPermissionUI() {
+    const isLoggedIn = this.isUserLoggedIn();
+    const isOwner = this.isBoardOwner();
+    const isBoardVisible = !this.boardContainer || this.boardContainer.style.display !== 'none';
+
+    if (this.floatingPostContainer) {
+      this.floatingPostContainer.style.display = (isLoggedIn && isBoardVisible) ? '' : 'none';
+    }
+    if (this.sectionsTrack) {
+      this.sectionsTrack.querySelectorAll('.section-add-btn').forEach(btn => {
+        btn.style.display = isLoggedIn ? '' : 'none';
+      });
+    }
+    const addSectionWrapper = document.querySelector('.add-section-wrapper');
+    if (addSectionWrapper) {
+      addSectionWrapper.style.display = isOwner ? '' : 'none';
+    }
+    const surfaceSettingsBtn = document.getElementById('surfaceSettingsButton');
+    if (surfaceSettingsBtn) {
+      surfaceSettingsBtn.style.display = isOwner ? '' : 'none';
+    }
+    const settingsBtn = document.getElementById('settingsBtn');
+    if (settingsBtn) {
+      settingsBtn.style.display = isOwner ? '' : 'none';
+    }
+    if (this.boardContextMenu) {
+      const addPostItem = this.boardContextMenu.querySelector('[data-action="board-add-post"]');
+      const addSecItem = this.boardContextMenu.querySelector('[data-action="board-add-section"]');
+      const openSetItem = this.boardContextMenu.querySelector('[data-action="board-open-settings"]');
+      if (addPostItem) addPostItem.style.display = isLoggedIn ? 'flex' : 'none';
+      if (addSecItem) addSecItem.style.display = isOwner ? 'flex' : 'none';
+      if (openSetItem) openSetItem.style.display = isOwner ? 'flex' : 'none';
+    }
   }
 
   updateCardElement(cardId) {
@@ -662,7 +711,7 @@ export class PadlesShelfApp {
     el.className = `padlet-card ${colorClass}`;
     el.id = card.id;
     el.dataset.color = card.color || 'default';
-    el.draggable = true;
+    el.draggable = this.canEditCard(card);
     el.addEventListener('mouseenter', () => el.classList.add('is-hovered'));
     el.addEventListener('mouseleave', () => el.classList.remove('is-hovered'));
 
@@ -794,15 +843,15 @@ export class PadlesShelfApp {
 
     let bodyHtml = '';
     if (card.body) {
-      bodyHtml = `<div class="card-text-content">${card.body}</div>`;
+      bodyHtml = `<div class="card-text-content">${this.renderRichText(card.body)}</div>`;
     } else if (card.content) {
       bodyHtml = `
         <div class="card-text-content">
-          ${card.content.intro ? `<p>${card.content.intro}</p>` : ''}
-          ${card.content.body ? `<p>${card.content.body}</p>` : ''}
+          ${card.content.intro ? `<p>${this.escapeHtml(card.content.intro)}</p>` : ''}
+          ${card.content.body ? this.renderRichText(card.content.body) : ''}
           ${card.content.bullets ? `
             <ul>
-              ${card.content.bullets.map(b => `<li>${b}</li>`).join('')}
+              ${card.content.bullets.map(b => `<li>${this.escapeHtml(b)}</li>`).join('')}
             </ul>
           ` : ''}
         </div>
@@ -981,6 +1030,7 @@ export class PadlesShelfApp {
 
     stackEl.addEventListener('drop', (e) => {
       e.preventDefault();
+      if (!this.isUserLoggedIn()) return;
       if (!this.draggedCard) return;
 
       const sourceSection = this.state.sections.find(s => s.id === this.dragSourceSectionId);
@@ -1052,7 +1102,7 @@ export class PadlesShelfApp {
     this.activeDraftId = draft.id;
     this.editingCardId = null;
     this.titleInput.value = draft.title || '';
-    this.bodyInput.value = draft.body || '';
+    this.setComposerBodyHtml(draft.body || '');
     this.composerState.selectedColor = draft.color || 'white';
     this.composerState.selectedSectionId = draft.sectionId || this.state.sections[0]?.id;
     this.composerState.attachment = draft.attachment || null;
@@ -1086,11 +1136,13 @@ export class PadlesShelfApp {
     if (card.content) {
       let bodyText = card.content.body || '';
       if (card.content.intro) bodyText = card.content.intro + '\n\n' + bodyText;
-      this.bodyInput.value = bodyText.trim();
+      this.setComposerBodyHtml(bodyText.trim());
+    } else if (card.body) {
+      this.setComposerBodyHtml(card.body);
     } else if (card.attachment && card.attachment.caption) {
-      this.bodyInput.value = card.attachment.caption;
+      this.setComposerBodyHtml(card.attachment.caption);
     } else {
-      this.bodyInput.value = '';
+      this.setComposerBodyHtml('');
     }
 
     this.composerState.selectedColor = card.color || 'white';
@@ -1129,7 +1181,7 @@ export class PadlesShelfApp {
   }
 
   adjustBodyTextareaHeight() {
-    if (!this.bodyInput) return;
+    if (!this.bodyInput || this.bodyInput.isContentEditable) return;
     this.bodyInput.style.height = 'auto';
     const newHeight = Math.max(38, this.bodyInput.scrollHeight);
     this.bodyInput.style.height = `${newHeight}px`;
@@ -1153,7 +1205,7 @@ export class PadlesShelfApp {
 
     // Reset composer inputs
     this.titleInput.value = '';
-    this.bodyInput.value = '';
+    this.setComposerBodyHtml('');
     this.composerState.attachment = null;
     this.updateAttachmentPreviewUI();
   }
@@ -1164,7 +1216,7 @@ export class PadlesShelfApp {
     const { card, section: oldSection } = data;
 
     const newTitle = this.titleInput.value.trim();
-    const newBody = this.bodyInput.value.trim();
+    const newBody = this.getComposerBodyHtml();
     const targetSectionId = this.composerState.selectedSectionId || oldSection.id;
     const newColor = this.composerState.selectedColor || 'white';
 
@@ -1235,7 +1287,7 @@ export class PadlesShelfApp {
     if (!draft) return;
 
     draft.title = this.titleInput.value.trim();
-    draft.body = this.bodyInput.value.trim();
+    draft.body = this.getComposerBodyHtml();
     draft.color = this.composerState.selectedColor;
     draft.sectionId = this.composerState.selectedSectionId;
     draft.attachment = this.composerState.attachment;
@@ -1562,7 +1614,7 @@ export class PadlesShelfApp {
 
   updatePublishButtonState() {
     const hasContent = this.titleInput.value.trim().length > 0 ||
-      this.bodyInput.value.trim().length > 0 ||
+      this.getComposerBodyHtml().length > 0 ||
       this.composerState.attachment !== null;
 
     this.publishBtn.disabled = !hasContent;
@@ -2293,18 +2345,7 @@ export class PadlesShelfApp {
             break;
           }
           case 'rename-section': {
-            if (!this.requireAuth('rename sections')) return;
-            const newTitle = prompt('Enter new section name:', section.title);
-            if (newTitle && newTitle.trim()) {
-              section.title = newTitle.trim();
-              this.saveState();
-              this.renderBoard();
-              this.updateSectionSelectorUI();
-              this.showToast(`Renamed to ${section.title}`);
-              if (this.backend && this.backend.isConnected) {
-                this.backend.renameSection(section.id, section.title);
-              }
-            }
+            this.startInlineSectionRename(section.id);
             break;
           }
           case 'make-default':
@@ -2348,8 +2389,12 @@ export class PadlesShelfApp {
     this.activeSectionContextId = sectionId;
     if (!this.sectionContextMenu || (!targetEl && !mouseEvent)) return;
 
+    const isLoggedIn = this.isUserLoggedIn();
     const isOwner = this.isBoardOwner();
-    const guestAllowed = new Set(['add-post', 'start-slideshow', 'copy-section-name']);
+    const guestAllowed = new Set(['start-slideshow', 'copy-section-name']);
+    if (isLoggedIn) {
+      guestAllowed.add('add-post');
+    }
 
     this.sectionContextMenu.querySelectorAll('.menu-action-item').forEach(btn => {
       const action = btn.dataset.action;
@@ -2390,6 +2435,62 @@ export class PadlesShelfApp {
     this.sectionContextMenu.style.top = `${Math.max(12, top)}px`;
     this.sectionContextMenu.style.left = `${Math.max(12, left)}px`;
     this.sectionContextMenu.hidden = false;
+  }
+
+  startInlineSectionRename(sectionId) {
+    if (!this.requireAuth('rename sections')) return;
+    if (!this.isBoardOwner()) return;
+
+    const section = (this.state.sections || []).find(s => s.id === sectionId);
+    const colEl = document.getElementById(sectionId);
+    const titleEl = colEl?.querySelector('.section-title-text');
+    if (!section || !titleEl) return;
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'section-title-inline-input';
+    input.value = section.title;
+    input.maxLength = 80;
+
+    titleEl.replaceWith(input);
+    input.focus();
+    input.select();
+
+    let finished = false;
+    const commit = () => {
+      if (finished) return;
+      finished = true;
+      const nextTitle = input.value.trim();
+      if (nextTitle && nextTitle !== section.title) {
+        section.title = nextTitle;
+        this.saveState();
+        this.renderBoard();
+        this.updateSectionSelectorUI();
+        this.showToast(`Renamed to ${section.title}`);
+        if (this.backend && this.backend.isConnected) {
+          this.backend.renameSection(section.id, section.title);
+        }
+      } else {
+        this.renderBoard();
+      }
+    };
+
+    const cancel = () => {
+      if (finished) return;
+      finished = true;
+      this.renderBoard();
+    };
+
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commit();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        cancel();
+      }
+    });
+    input.addEventListener('blur', commit);
   }
 
   closeSectionContextMenu() {
@@ -2942,17 +3043,19 @@ export class PadlesShelfApp {
         }
       } else {
         let bodyHtml = '';
-        if (card.content) {
-          if (card.content.intro) bodyHtml += `<p style="margin-bottom:12px;">${card.content.intro}</p>`;
-          if (card.content.body) bodyHtml += `<p style="margin-bottom:12px;">${card.content.body}</p>`;
+        if (card.body) {
+          bodyHtml = this.renderRichText(card.body);
+        } else if (card.content) {
+          if (card.content.intro) bodyHtml += `<p style="margin-bottom:12px;">${this.escapeHtml(card.content.intro)}</p>`;
+          if (card.content.body) bodyHtml += this.renderRichText(card.content.body);
           if (card.content.bullets) {
-            bodyHtml += `<ul style="padding-left:20px;display:flex;flex-direction:column;gap:8px;">${card.content.bullets.map(b => `<li>${b}</li>`).join('')}</ul>`;
+            bodyHtml += `<ul style="padding-left:20px;display:flex;flex-direction:column;gap:8px;">${card.content.bullets.map(b => `<li>${this.escapeHtml(b)}</li>`).join('')}</ul>`;
           }
         }
         this.detailMediaCanvas.innerHTML = `
           <div class="detail-text-presentation">
             <h2 style="font-size:1.6rem;font-weight:800;margin-bottom:16px;">${this.escapeHtml(card.title || '')}</h2>
-            <div>${bodyHtml || '<p>No additional content</p>'}</div>
+            <div class="card-text-content">${bodyHtml || '<p>No additional content</p>'}</div>
           </div>
         `;
       }
@@ -2960,11 +3063,13 @@ export class PadlesShelfApp {
 
     if (this.detailPostBody) {
       let sidebarBody = '';
-      if (card.content) {
-        if (card.content.intro) sidebarBody += `<p>${card.content.intro}</p>`;
-        if (card.content.body) sidebarBody += `<p>${card.content.body}</p>`;
+      if (card.body) {
+        sidebarBody = `<div class="card-text-content">${this.renderRichText(card.body)}</div>`;
+      } else if (card.content) {
+        if (card.content.intro) sidebarBody += `<p>${this.escapeHtml(card.content.intro)}</p>`;
+        if (card.content.body) sidebarBody += this.renderRichText(card.content.body);
         if (card.content.bullets) {
-          sidebarBody += `<ul>${card.content.bullets.map(b => `<li>${b}</li>`).join('')}</ul>`;
+          sidebarBody += `<ul>${card.content.bullets.map(b => `<li>${this.escapeHtml(b)}</li>`).join('')}</ul>`;
         }
       } else if (card.attachment && card.attachment.caption) {
         sidebarBody = `<p>${this.escapeHtml(card.attachment.caption)}</p>`;
@@ -4669,6 +4774,7 @@ export class PadlesShelfApp {
   }
 
   voteOnPoll(cardId, optionId) {
+    if (!this.requireAuth('vote on polls')) return;
     const card = this.findCardById(cardId);
     if (!card || !card.attachment || card.attachment.type !== 'poll') return;
 
@@ -6067,6 +6173,230 @@ export class PadlesShelfApp {
      1. Slideshow Presentation Deck
      ======================================================================== */
 
+  initHorizontalBoardScroll() {
+    const container = this.boardContainer;
+    if (!container) return;
+
+    const leftBtn = document.getElementById('boardScrollLeftBtn');
+    const rightBtn = document.getElementById('boardScrollRightBtn');
+
+    let wheelRaf = null;
+    let wheelTargetScrollLeft = container.scrollLeft;
+    let inertiaRaf = null;
+
+    const cancelInertia = () => {
+      if (inertiaRaf !== null) {
+        cancelAnimationFrame(inertiaRaf);
+        inertiaRaf = null;
+      }
+    };
+
+    const cancelWheelAnim = () => {
+      if (wheelRaf !== null) {
+        cancelAnimationFrame(wheelRaf);
+        wheelRaf = null;
+      }
+    };
+
+    const updateScrollArrows = () => {
+      const isVisible =
+        container.style.display !== 'none' &&
+        container.offsetParent !== null;
+      const overflows = isVisible && container.scrollWidth > container.clientWidth + 4;
+
+      container.classList.toggle('can-pan', overflows);
+
+      if (leftBtn) {
+        leftBtn.classList.toggle('visible', overflows && container.scrollLeft > 4);
+      }
+      if (rightBtn) {
+        const atRightEdge = container.scrollLeft + container.clientWidth >= container.scrollWidth - 4;
+        rightBtn.classList.toggle('visible', overflows && !atRightEdge);
+      }
+    };
+
+    leftBtn?.addEventListener('click', () => {
+      cancelWheelAnim();
+      cancelInertia();
+      container.scrollBy({ left: -560, behavior: 'smooth' });
+    });
+
+    rightBtn?.addEventListener('click', () => {
+      cancelWheelAnim();
+      cancelInertia();
+      container.scrollBy({ left: 560, behavior: 'smooth' });
+    });
+
+    container.addEventListener('scroll', updateScrollArrows, { passive: true });
+    window.addEventListener('resize', updateScrollArrows, { passive: true });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => updateScrollArrows());
+      ro.observe(container);
+      if (this.sectionsTrack) ro.observe(this.sectionsTrack);
+    }
+
+    // Also update after DOM/style visibility changes (e.g., switching from dashboard/landing to board)
+    const mo = new MutationObserver(() => updateScrollArrows());
+    mo.observe(container, { attributes: true, attributeFilter: ['style', 'class'] });
+    if (this.sectionsTrack) {
+      mo.observe(this.sectionsTrack, { childList: true });
+    }
+
+    // 2. Smart Mouse Wheel Horizontal Scroll
+    container.addEventListener('wheel', (e) => {
+      if (container.scrollWidth <= container.clientWidth + 2) return;
+
+      // Native trackpad horizontal swipe: let browser handle natively
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (e.deltaY === 0) return;
+
+      cancelInertia();
+
+      if (!e.shiftKey) {
+        // Walk up from target to container: keep vertical wheel locked to any overflowing column/element
+        let node = e.target instanceof Element ? e.target : null;
+        while (node && node !== container) {
+          if (node.scrollHeight > node.clientHeight + 2) {
+            const overflowY = window.getComputedStyle(node).overflowY;
+            if (overflowY === 'auto' || overflowY === 'scroll') {
+              return;
+            }
+          }
+          node = node.parentElement;
+        }
+      }
+
+      e.preventDefault();
+      const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+      const deltaMultiplier = e.deltaMode === 1 ? 36 : (e.deltaMode === 2 ? container.clientWidth * 0.8 : 1);
+      const base = wheelRaf !== null ? wheelTargetScrollLeft : container.scrollLeft;
+      wheelTargetScrollLeft = Math.max(0, Math.min(maxScroll, base + e.deltaY * deltaMultiplier));
+
+      if (wheelRaf === null) {
+        const stepWheel = () => {
+          const diff = wheelTargetScrollLeft - container.scrollLeft;
+          if (Math.abs(diff) <= 0.5) {
+            container.scrollLeft = wheelTargetScrollLeft;
+            wheelRaf = null;
+            return;
+          }
+          container.scrollLeft += diff * 0.28;
+          wheelRaf = requestAnimationFrame(stepWheel);
+        };
+        wheelRaf = requestAnimationFrame(stepWheel);
+      }
+    }, { passive: false });
+
+    // 3. Click-and-Drag Panning with Subtle Inertia
+    let isPointerDown = false;
+    let isDragging = false;
+    let startX = 0;
+    let startScrollLeft = 0;
+    let lastX = 0;
+    let lastTime = 0;
+    let velocity = 0;
+
+    const interactiveIgnoreSelector =
+      'button, a, input, textarea, select, [contenteditable="true"], .post-card, .add-post-btn, .add-section-btn, .section-menu-btn, .card-context-menu, .section-context-menu';
+
+    container.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (container.scrollWidth <= container.clientWidth + 2) return;
+      if (e.target instanceof Element && e.target.closest(interactiveIgnoreSelector)) return;
+
+      cancelWheelAnim();
+      cancelInertia();
+
+      isPointerDown = true;
+      isDragging = false;
+      startX = e.clientX;
+      lastX = e.clientX;
+      startScrollLeft = container.scrollLeft;
+      lastTime = performance.now();
+      velocity = 0;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isPointerDown) return;
+
+      const dx = e.clientX - startX;
+      if (!isDragging && Math.abs(dx) > 4) {
+        isDragging = true;
+        container.classList.add('is-panning');
+      }
+
+      if (isDragging) {
+        const now = performance.now();
+        const dt = Math.max(1, now - lastTime);
+        velocity = (e.clientX - lastX) / dt;
+        lastX = e.clientX;
+        lastTime = now;
+        container.scrollLeft = startScrollLeft - dx;
+      }
+    });
+
+    const endPan = () => {
+      if (!isPointerDown) return;
+      isPointerDown = false;
+      container.classList.remove('is-panning');
+
+      if (isDragging && Math.abs(velocity) > 0.5) {
+        let currentVelocity = velocity;
+        const stepInertia = () => {
+          currentVelocity *= 0.92;
+          if (Math.abs(currentVelocity) < 0.05) {
+            inertiaRaf = null;
+            return;
+          }
+          const prev = container.scrollLeft;
+          const maxScroll = Math.max(0, container.scrollWidth - container.clientWidth);
+          const next = Math.max(0, Math.min(maxScroll, prev - currentVelocity * 16));
+          container.scrollLeft = next;
+          if (next === 0 || next === maxScroll || next === prev) {
+            inertiaRaf = null;
+            return;
+          }
+          inertiaRaf = requestAnimationFrame(stepInertia);
+        };
+        inertiaRaf = requestAnimationFrame(stepInertia);
+      }
+
+      isDragging = false;
+    };
+
+    window.addEventListener('mouseup', endPan);
+    window.addEventListener('blur', endPan);
+
+    // 4. Keyboard Left/Right Arrows
+    window.addEventListener('keydown', (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      if (container.style.display === 'none' || container.offsetParent === null) return;
+      if (container.scrollWidth <= container.clientWidth + 2) return;
+
+      const active = document.activeElement;
+      if (active && (
+        active.tagName === 'INPUT' ||
+        active.tagName === 'TEXTAREA' ||
+        active.tagName === 'SELECT' ||
+        active.isContentEditable
+      )) {
+        return;
+      }
+
+      if (this.slideshowModal && !this.slideshowModal.hidden) return;
+      if (document.querySelector('.modal-overlay.active, .settings-drawer.open, .slideshow-overlay.active')) return;
+
+      e.preventDefault();
+      cancelWheelAnim();
+      cancelInertia();
+      container.scrollBy({ left: e.key === 'ArrowRight' ? 288 : -288, behavior: 'smooth' });
+    });
+
+    updateScrollArrows();
+  }
+
   initSlideshow() {
     this.slideshowModal = document.getElementById('slideshowModal');
     this.slideshowSlideViewport = document.getElementById('slideshowSlideViewport');
@@ -6109,8 +6439,6 @@ export class PadlesShelfApp {
     const slides = [
       {
         type: 'title',
-        title: this.state.boardTitle || 'Physics Audio Reflections: I see, I think, I wonder',
-        author: this.state.boardAuthor || 'Salman Madani • 6d'
         title: this.state.boardTitle || this.state.board?.title || 'Untitled Board',
         author: this.state.boardAuthor || 'Anonymous'
       }
@@ -6204,7 +6532,9 @@ export class PadlesShelfApp {
       }
 
       let bodyText = '';
-      if (card.content) {
+      if (card.body) {
+        bodyText = card.body;
+      } else if (card.content) {
         if (card.content.intro) bodyText += card.content.intro + '\n\n';
         if (card.content.body) bodyText += card.content.body;
       } else if (card.attachment && card.attachment.caption) {
@@ -6216,7 +6546,7 @@ export class PadlesShelfApp {
           <div class="slideshow-slide-section-pill">${this.escapeHtml(section.title)}</div>
           <div class="slideshow-slide-title">${this.escapeHtml(card.title || 'Untitled note')}</div>
           ${mediaHtml}
-          ${bodyText ? `<div class="slideshow-slide-body">${this.escapeHtml(bodyText)}</div>` : ''}
+          ${bodyText ? `<div class="slideshow-slide-body card-text-content">${this.renderRichText(bodyText)}</div>` : ''}
           <div class="slideshow-slide-footer">
             <span>Posted by contributor</span>
             <span>${card.reactions || 0} reflections</span>
@@ -6553,6 +6883,11 @@ export class PadlesShelfApp {
   }
 
   openSettingsDrawer() {
+    if (!this.requireAuth('edit board settings')) return;
+    if (!this.isBoardOwner()) {
+      this.showToast('Only the board owner can edit board settings.');
+      return;
+    }
     this.closeAllDrawers();
     this.backToMainSettings();
 
@@ -6560,7 +6895,6 @@ export class PadlesShelfApp {
     const s = this.state.settings || {};
     const titleInput = document.getElementById('wall-title-input');
     if (titleInput) {
-      titleInput.value = s.title || this.state.title || 'Physics Audio Reflections: I see, I think, I wonder';
       titleInput.value = s.title || this.state.title || 'Untitled Board';
       titleInput.style.height = 'auto';
       titleInput.style.height = `${titleInput.scrollHeight}px`;
@@ -6975,7 +7309,6 @@ export class PadlesShelfApp {
     const s = this.state.settings || {};
 
     // 1. Title
-    const title = s.title || this.state.title || 'Physics Audio Reflections: I see, I think, I wonder';
     const title = s.title || this.state.title || 'Untitled Board';
     const titleEl = document.getElementById('boardTitle');
     if (titleEl) titleEl.textContent = title;
@@ -7006,7 +7339,7 @@ export class PadlesShelfApp {
     if (iconDisplay) iconDisplay.textContent = icon || 'None';
 
     // 4. Wallpaper
-    this.applyWallpaper(s.wallpaper || 'aurora');
+    this.applyWallpaper(s.wallpaper || this.state.board?.wallpaper || 'aurora');
 
     // 5. Color Scheme
     this.applyColorScheme(s.colorScheme || 'dark');
@@ -7039,16 +7372,44 @@ export class PadlesShelfApp {
   }
 
   applyWallpaper(wpId) {
-    const classesToRemove = Array.from(document.body.classList).filter(c => c.startsWith('wallpaper-') || c.startsWith('theme-'));
+    const classesToRemove = Array.from(document.body.classList).filter(
+      c => c.startsWith('wallpaper-') || c.startsWith('theme-') || c === 'aurora-theme'
+    );
     classesToRemove.forEach(c => document.body.classList.remove(c));
 
-    if (wpId.startsWith('http://') || wpId.startsWith('https://') || wpId.startsWith('data:image')) {
+    const isCustomUrl =
+      typeof wpId === 'string' &&
+      (wpId.startsWith('http://') || wpId.startsWith('https://') || wpId.startsWith('data:image'));
+
+    const mode = this.state.settings?.wallpaperMode || 'fill';
+
+    if (isCustomUrl) {
       document.body.style.backgroundImage = `url("${wpId}")`;
-      document.body.style.backgroundSize = 'cover';
-      document.body.style.backgroundPosition = 'center';
-      document.body.classList.add('aurora-theme');
+      if (mode === 'tile') {
+        document.body.style.backgroundSize = 'auto';
+        document.body.style.backgroundRepeat = 'repeat';
+        document.body.style.backgroundPosition = 'top left';
+        document.body.style.backgroundAttachment = 'scroll';
+        document.body.classList.add('aurora-theme', 'wallpaper-mode-tile');
+      } else if (mode === 'blur') {
+        document.body.style.backgroundSize = 'cover';
+        document.body.style.backgroundRepeat = 'no-repeat';
+        document.body.style.backgroundPosition = 'center';
+        document.body.style.backgroundAttachment = 'fixed';
+        document.body.classList.add('aurora-theme', 'wallpaper-mode-blur');
+      } else {
+        document.body.style.backgroundSize = 'cover';
+        document.body.style.backgroundRepeat = 'no-repeat';
+        document.body.style.backgroundPosition = 'center';
+        document.body.style.backgroundAttachment = 'fixed';
+        document.body.classList.add('aurora-theme', 'wallpaper-mode-fill');
+      }
     } else {
       document.body.style.backgroundImage = '';
+      document.body.style.backgroundSize = '';
+      document.body.style.backgroundRepeat = '';
+      document.body.style.backgroundPosition = '';
+      document.body.style.backgroundAttachment = '';
       if (wpId === 'aurora') {
         document.body.classList.add('aurora-theme');
       } else {
@@ -7058,12 +7419,18 @@ export class PadlesShelfApp {
 
     const thumb = document.getElementById('settingWallpaperThumbPreview');
     if (thumb) {
-      if (wpId.startsWith('http') || wpId.startsWith('data:')) {
+      if (isCustomUrl) {
         thumb.style.backgroundImage = `url("${wpId}")`;
+        thumb.style.backgroundSize = mode === 'tile' ? '32px 32px' : 'cover';
+        thumb.style.backgroundRepeat = mode === 'tile' ? 'repeat' : 'no-repeat';
+        thumb.style.backgroundPosition = mode === 'tile' ? 'top left' : 'center';
         thumb.className = 'wallpaper-thumb-preview';
       } else {
         thumb.className = `wallpaper-thumb-preview ${wpId === 'aurora' ? 'theme-swatch-aurora' : 'wallpaper-' + wpId}`;
         thumb.style.backgroundImage = '';
+        thumb.style.backgroundSize = '';
+        thumb.style.backgroundRepeat = '';
+        thumb.style.backgroundPosition = '';
       }
     }
 
@@ -7278,50 +7645,145 @@ export class PadlesShelfApp {
       container.innerHTML = '';
 
       if (filterCat === 'custom') {
+        const currentWp = this.state.settings?.wallpaper || '';
+        const isCurrentCustomUrl =
+          typeof currentWp === 'string' &&
+          (currentWp.startsWith('http://') || currentWp.startsWith('https://'));
+        const currentMode = this.state.settings?.wallpaperMode || 'fill';
+
         const customBox = document.createElement('div');
         customBox.className = 'custom-wallpaper-panel';
         customBox.innerHTML = `
           <div class="settings-form-group">
-            <label class="settings-field-label">Upload image file</label>
+            <label class="settings-field-label" for="customWpFileUpload">Upload image to Cloudflare R2</label>
             <input type="file" id="customWpFileUpload" accept="image/*" class="settings-text-input" style="padding: 6px;" />
+            <div id="customWpUploadStatus" class="settings-field-hint" style="margin-top: 6px; font-size: 12px; opacity: 0.75;"></div>
           </div>
           <div class="settings-form-group">
-            <label class="settings-field-label">Or paste image URL</label>
+            <label class="settings-field-label" for="customWpUrlInput">Or paste image URL</label>
             <div class="settings-input-wrapper with-action">
               <input type="url" id="customWpUrlInput" placeholder="https://example.com/wallpaper.jpg" class="settings-textarea" style="height: 32px;" />
               <button type="button" id="applyCustomWpUrlBtn" class="settings-inline-action-btn">Apply</button>
             </div>
           </div>
+          <div class="settings-form-group">
+            <label class="settings-field-label">Display mode</label>
+            <div class="wallpaper-mode-bar" role="group" aria-label="Custom wallpaper display mode">
+              <button type="button" class="wallpaper-mode-btn ${currentMode === 'fill' ? 'active' : ''}" data-wp-mode="fill">Fill</button>
+              <button type="button" class="wallpaper-mode-btn ${currentMode === 'tile' ? 'active' : ''}" data-wp-mode="tile">Tile</button>
+              <button type="button" class="wallpaper-mode-btn ${currentMode === 'blur' ? 'active' : ''}" data-wp-mode="blur">Blur</button>
+            </div>
+          </div>
         `;
         container.appendChild(customBox);
 
-        // Bind upload
-        customBox.querySelector('#customWpFileUpload')?.addEventListener('change', (e) => {
+        const urlInputEl = customBox.querySelector('#customWpUrlInput');
+        if (urlInputEl && isCurrentCustomUrl) {
+          urlInputEl.value = currentWp;
+        }
+
+        // Bind R2 image upload
+        const fileInputEl = customBox.querySelector('#customWpFileUpload');
+        const statusEl = customBox.querySelector('#customWpUploadStatus');
+        fileInputEl?.addEventListener('change', async (e) => {
           const file = e.target.files?.[0];
-          if (file) {
-            const reader = new FileReader();
-            reader.onload = (re) => {
-              const dataUrl = re.target.result;
-              this.applyWallpaper(dataUrl);
-              this.saveState();
-              this.syncSettingsToCloud();
-              this.showToast('Custom wallpaper uploaded!');
-              this.backToMainSettings();
-            };
-            reader.readAsDataURL(file);
+          if (!file) return;
+
+          if (!this.requireAuth('upload a custom wallpaper')) {
+            e.target.value = '';
+            return;
+          }
+
+          if (!file.type || !file.type.startsWith('image/')) {
+            this.showToast('Please select a valid image file');
+            e.target.value = '';
+            return;
+          }
+
+          if (!window.padlesR2 || !window.padlesR2.isConfigured()) {
+            this.showToast('Cloudflare R2 storage is not configured');
+            e.target.value = '';
+            return;
+          }
+
+          const r2Auth = this.getR2AuthContext();
+          if (!r2Auth?.authToken) {
+            this.showToast('Please sign in to upload a custom wallpaper');
+            e.target.value = '';
+            return;
+          }
+
+          fileInputEl.disabled = true;
+          if (statusEl) statusEl.textContent = `Uploading ${file.name} to Cloudflare R2...`;
+
+          try {
+            const uploaded = await window.padlesR2.uploadMedia(file, {
+              type: 'image',
+              filename: file.name,
+              boardId: r2Auth.boardId,
+              userId: r2Auth.userId,
+              authToken: r2Auth.authToken,
+              category: 'board'
+            });
+
+            if (urlInputEl) urlInputEl.value = uploaded.url;
+            this.applyWallpaper(uploaded.url);
+            this.saveState();
+            this.syncSettingsToCloud();
+            if (statusEl) statusEl.textContent = 'Uploaded to Cloudflare R2 and applied.';
+            this.showToast('Custom wallpaper uploaded!');
+          } catch (err) {
+            console.error('[Padles] Custom wallpaper R2 upload failed:', err);
+            if (statusEl) statusEl.textContent = err.message || 'Upload failed';
+            this.showToast(`Failed to upload wallpaper: ${err.message || 'Unknown error'}`);
+          } finally {
+            fileInputEl.disabled = false;
+            e.target.value = '';
           }
         });
 
-        // Bind URL apply
+        // Bind URL apply with http/https validation
         customBox.querySelector('#applyCustomWpUrlBtn')?.addEventListener('click', () => {
-          const url = customBox.querySelector('#customWpUrlInput')?.value?.trim();
-          if (url) {
-            this.applyWallpaper(url);
+          const rawUrl = urlInputEl?.value?.trim();
+          if (!rawUrl) {
+            this.showToast('Please enter an image URL');
+            return;
+          }
+
+          let parsedUrl;
+          try {
+            parsedUrl = new URL(rawUrl);
+          } catch {
+            this.showToast('Please enter a valid http:// or https:// image URL');
+            return;
+          }
+
+          if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+            this.showToast('Image URL must start with http:// or https://');
+            return;
+          }
+
+          const cleanUrl = parsedUrl.href;
+          if (urlInputEl) urlInputEl.value = cleanUrl;
+          this.applyWallpaper(cleanUrl);
+          this.saveState();
+          this.syncSettingsToCloud();
+          this.showToast('Custom image applied!');
+        });
+
+        // Bind Fill / Tile / Blur display mode pills
+        customBox.querySelectorAll('.wallpaper-mode-btn').forEach(modeBtn => {
+          modeBtn.addEventListener('click', () => {
+            const mode = modeBtn.dataset.wpMode || 'fill';
+            customBox.querySelectorAll('.wallpaper-mode-btn').forEach(b => b.classList.remove('active'));
+            modeBtn.classList.add('active');
+            if (!this.state.settings) this.state.settings = {};
+            this.state.settings.wallpaperMode = mode;
+            const activeWp = this.state.settings.wallpaper || 'aurora';
+            this.applyWallpaper(activeWp);
             this.saveState();
             this.syncSettingsToCloud();
-            this.showToast('Custom image applied!');
-            this.backToMainSettings();
-          }
+          });
         });
 
         return;
@@ -8315,6 +8777,7 @@ export class PadlesShelfApp {
     if (this.accountDropdownEmail) {
       this.accountDropdownEmail.textContent = (isAuthed && user?.email) ? user.email : 'Not signed in';
     }
+    this.syncBoardPermissionUI();
   }
 
   toggleUserAccountDropdown(anchor = 'right', force) {
@@ -9124,6 +9587,7 @@ export class PadlesShelfApp {
   }
 
   resetBoardUIState() {
+    document.body.classList.remove('is-loading-board');
     this.closeAllPopovers();
     this.activeDraftId = null;
     this.editingCardId = null;
@@ -9206,8 +9670,30 @@ export class PadlesShelfApp {
     const token = lastDash >= 0 ? slugPart.slice(lastDash + 1) : slugPart;
     if (!token) return null;
     if (token === 'default') return 'board-default-physics';
-    if (/^[a-z0-9]{5,12}$/i.test(token)) return `board_${token}`;
+    if (/^(?:user_[a-z0-9_]+|[a-z0-9]{5,12})$/i.test(token)) return `board_${token}`;
     return token;
+  }
+
+  renderBoardLoadingSkeleton() {
+    document.body.classList.add('is-loading-board');
+    if (this.boardTitle) {
+      this.boardTitle.textContent = 'Loading';
+    }
+    if (!this.sectionsTrack) return;
+
+    const cardHeights = [
+      [148, 192],
+      [196, 134],
+      [130, 174]
+    ];
+    this.sectionsTrack.innerHTML = cardHeights.map(([h1, h2]) => `
+      <div class="board-skeleton-column" aria-hidden="true">
+        <div class="skeleton-shimmer skeleton-tab"></div>
+        <div class="skeleton-shimmer skeleton-add-pill"></div>
+        <div class="skeleton-shimmer skeleton-card" style="height: ${h1}px;"></div>
+        <div class="skeleton-shimmer skeleton-card" style="height: ${h2}px;"></div>
+      </div>
+    `).join('');
   }
 
   async openBoard(boardId, pushHistory = true) {
@@ -9234,13 +9720,7 @@ export class PadlesShelfApp {
       settings: {}
     };
     this.renderDraftsDock();
-
-    if (this.sectionsTrack) {
-      this.sectionsTrack.innerHTML = '<div style="padding: 40px 24px; color: rgba(255,255,255,0.75); font-size: 15px; font-weight: 500;">Loading board...</div>';
-    }
-    if (this.boardTitle) {
-      this.boardTitle.textContent = 'Loading...';
-    }
+    this.renderBoardLoadingSkeleton();
 
     let loadedFromCloud = false;
     if (this.backend) {
@@ -9254,6 +9734,8 @@ export class PadlesShelfApp {
       }
     }
 
+    document.body.classList.remove('is-loading-board');
+
     if (!loadedFromCloud) {
       const fallbackState = this.getInitialBoardState(boardId);
       fallbackState.drafts = savedDrafts;
@@ -9261,18 +9743,8 @@ export class PadlesShelfApp {
       this.renderBoard();
     }
 
-    // Apply Wallpaper Theme
-    const wallpaper = this.state.board?.wallpaper || 'aurora';
-    document.body.classList.remove('aurora-theme', 'oceanic-theme', 'sunset-theme', 'charcoal-theme');
-    if (wallpaper === 'oceanic') {
-      document.body.classList.add('oceanic-theme');
-    } else if (wallpaper === 'sunset') {
-      document.body.classList.add('sunset-theme');
-    } else if (wallpaper === 'charcoal') {
-      document.body.classList.add('charcoal-theme');
-    } else {
-      document.body.classList.add('aurora-theme');
-    }
+    // Apply persisted board settings (wallpaper, wallpaperMode, scheme, font, layout, etc.)
+    this.applyLoadedSettings();
 
     // Update Title & clean Padlet-style URL
     const finalTitle = this.state.board?.title || this.state.title || 'Board';
@@ -9757,6 +10229,230 @@ export class PadlesShelfApp {
 
   formatTimeAgo(dateStr) {
     return formatTimeAgo(dateStr);
+  }
+
+  sanitizeRichHtml(rawHtml) {
+    if (!rawHtml) return '';
+    const template = document.createElement('div');
+    template.innerHTML = String(rawHtml);
+
+    const ALLOWED_TAGS = new Set([
+      'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL',
+      'CODE', 'BR', 'P', 'DIV', 'UL', 'OL', 'LI', 'A'
+    ]);
+    const DROP_TAGS = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'SVG', 'NOSCRIPT']);
+
+    const cleanNode = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        return document.createTextNode(node.textContent);
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) {
+        return null;
+      }
+
+      const tag = node.tagName.toUpperCase();
+      if (DROP_TAGS.has(tag)) {
+        return null;
+      }
+
+      if (!ALLOWED_TAGS.has(tag)) {
+        const frag = document.createDocumentFragment();
+        Array.from(node.childNodes).forEach(child => {
+          const cleaned = cleanNode(child);
+          if (cleaned) frag.appendChild(cleaned);
+        });
+        return frag;
+      }
+
+      const outTag = tag === 'DIV' ? 'p' : tag.toLowerCase();
+      const el = document.createElement(outTag);
+
+      if (tag === 'A') {
+        const rawHref = (node.getAttribute('href') || '').trim();
+        let safeHref = '';
+        try {
+          const parsed = new URL(rawHref);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            safeHref = parsed.href;
+          }
+        } catch {
+          safeHref = '';
+        }
+        if (safeHref) {
+          el.setAttribute('href', safeHref);
+          el.setAttribute('target', '_blank');
+          el.setAttribute('rel', 'noopener noreferrer');
+        }
+      }
+
+      Array.from(node.childNodes).forEach(child => {
+        const cleaned = cleanNode(child);
+        if (cleaned) el.appendChild(cleaned);
+      });
+
+      return el;
+    };
+
+    const output = document.createElement('div');
+    Array.from(template.childNodes).forEach(child => {
+      const cleaned = cleanNode(child);
+      if (cleaned) output.appendChild(cleaned);
+    });
+    return output.innerHTML.trim();
+  }
+
+  renderRichText(rawText) {
+    if (!rawText) return '';
+    const str = String(rawText);
+    if (/<\/?(?:p|div|br|ul|ol|li|b|strong|i|em|u|s|strike|del|code|a)\b/i.test(str)) {
+      return this.sanitizeRichHtml(str);
+    }
+    return this.escapeHtml(str).replace(/\r\n?|\n/g, '<br>');
+  }
+
+  getComposerBodyHtml() {
+    if (!this.bodyInput) return '';
+    const hasList = Boolean(this.bodyInput.querySelector('ul, ol'));
+    if (!hasList && this.bodyInput.textContent.trim() === '') {
+      return '';
+    }
+    return this.sanitizeRichHtml(this.bodyInput.innerHTML);
+  }
+
+  setComposerBodyHtml(content) {
+    if (!this.bodyInput) return;
+    this.bodyInput.innerHTML = content ? this.renderRichText(content) : '';
+  }
+
+  initComposerRichText() {
+    const editor = this.bodyInput;
+    const toolbar = document.getElementById('composerFormatToolbar');
+    if (!editor || !toolbar) return;
+
+    const trackedCommands = ['bold', 'italic', 'strikeThrough', 'insertUnorderedList', 'insertOrderedList'];
+
+    const updateToolbarStates = () => {
+      const sel = window.getSelection();
+      const isFocusedInside = Boolean(
+        sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)
+      ) || document.activeElement === editor;
+
+      toolbar.querySelectorAll('[data-wysiwyg-cmd]').forEach(btn => {
+        const cmd = btn.dataset.wysiwygCmd;
+        if (!isFocusedInside || !trackedCommands.includes(cmd)) {
+          btn.classList.remove('active');
+          return;
+        }
+        try {
+          btn.classList.toggle('active', document.queryCommandState(cmd));
+        } catch {
+          btn.classList.remove('active');
+        }
+      });
+    };
+
+    const insertLinkPrompt = () => {
+      editor.focus();
+      const sel = window.getSelection();
+      let savedRange = null;
+      if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+        savedRange = sel.getRangeAt(0).cloneRange();
+      }
+
+      const rawUrl = window.prompt('Enter link URL (https://...):', 'https://');
+      if (!rawUrl) return;
+
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(rawUrl.trim());
+      } catch {
+        this.showToast('Please enter a valid http:// or https:// URL');
+        return;
+      }
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        this.showToast('Link URL must start with http:// or https://');
+        return;
+      }
+
+      editor.focus();
+      if (savedRange && sel) {
+        sel.removeAllRanges();
+        sel.addRange(savedRange);
+      }
+
+      const selectedText = sel ? sel.toString() : '';
+      if (selectedText) {
+        document.execCommand('createLink', false, parsedUrl.href);
+        editor.querySelectorAll('a').forEach(a => {
+          a.setAttribute('target', '_blank');
+          a.setAttribute('rel', 'noopener noreferrer');
+        });
+      } else {
+        const anchor = document.createElement('a');
+        anchor.href = parsedUrl.href;
+        anchor.target = '_blank';
+        anchor.rel = 'noopener noreferrer';
+        anchor.textContent = parsedUrl.href;
+        if (sel && sel.rangeCount > 0) {
+          const range = sel.getRangeAt(0);
+          range.deleteContents();
+          range.insertNode(anchor);
+          range.setStartAfter(anchor);
+          range.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(range);
+        } else {
+          editor.appendChild(anchor);
+        }
+      }
+
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+      updateToolbarStates();
+    };
+
+    toolbar.querySelectorAll('[data-wysiwyg-cmd]').forEach(btn => {
+      btn.addEventListener('mousedown', (e) => e.preventDefault());
+      btn.addEventListener('click', () => {
+        const cmd = btn.dataset.wysiwygCmd;
+        if (!cmd) return;
+        if (cmd === 'createLink') {
+          insertLinkPrompt();
+          return;
+        }
+        editor.focus();
+        document.execCommand(cmd, false, null);
+        editor.dispatchEvent(new Event('input', { bubbles: true }));
+        updateToolbarStates();
+      });
+    });
+
+    editor.addEventListener('paste', (e) => {
+      e.preventDefault();
+      const plainText = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+      document.execCommand('insertText', false, plainText);
+    });
+
+    editor.addEventListener('input', () => {
+      if (editor.textContent.trim() === '' && editor.innerHTML !== '' && !editor.querySelector('ul, ol')) {
+        editor.innerHTML = '';
+      }
+      updateToolbarStates();
+    });
+
+    editor.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        insertLinkPrompt();
+      }
+    });
+
+    editor.addEventListener('keyup', updateToolbarStates);
+    editor.addEventListener('mouseup', updateToolbarStates);
+    editor.addEventListener('focus', updateToolbarStates);
+    editor.addEventListener('blur', () => {
+      setTimeout(updateToolbarStates, 0);
+    });
+    document.addEventListener('selectionchange', updateToolbarStates);
   }
 
   escapeHtml(str) {

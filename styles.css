@@ -569,6 +569,19 @@ body.aurora-theme {
   margin: 0;
 }
 
+.section-title-inline-input {
+  width: 100%;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1.5px solid rgba(255, 255, 255, 0.6);
+  border-radius: 6px;
+  padding: 2px 6px;
+  outline: none;
+}
+
 .section-title-skew {
   width: 12px;
   background-color: rgb(1, 78, 98);
@@ -1076,6 +1089,24 @@ body.dark-mode .reaction-pill,
   color: #e5e7eb;
 }
 
+.padlet-card .reaction-pill,
+body.dark-mode .padlet-card .reaction-pill {
+  border-color: rgba(15, 23, 42, 0.14);
+  background: rgba(15, 23, 42, 0.06);
+  color: #1e293b;
+}
+
+.padlet-card .reaction-pill:hover,
+body.dark-mode .padlet-card .reaction-pill:hover {
+  background: rgba(15, 23, 42, 0.12);
+  border-color: rgba(15, 23, 42, 0.24);
+}
+
+.padlet-card .reaction-pill-count,
+body.dark-mode .padlet-card .reaction-pill-count {
+  color: #1e293b;
+}
+
 body.dark-mode .reaction-pill:hover,
 .dark .reaction-pill:hover {
   background: rgba(255, 255, 255, 0.12);
@@ -1142,6 +1173,17 @@ body.dark-mode .reaction-add-btn:hover,
 .dark .reaction-add-btn:hover {
   background: rgba(255, 255, 255, 0.1);
   color: #ffffff;
+}
+
+.padlet-card .reaction-add-btn,
+body.dark-mode .padlet-card .reaction-add-btn {
+  color: rgba(15, 23, 42, 0.62);
+}
+
+.padlet-card .reaction-add-btn:hover,
+body.dark-mode .padlet-card .reaction-add-btn:hover {
+  background: rgba(15, 23, 42, 0.09);
+  color: #111111;
 }
 
 /* Authentic Padlet Emoji Picker Popover */
@@ -3024,22 +3066,25 @@ body.dark-theme .padlet-popover .section-option-row:hover {
    Section Column Context Menu (Blueprint Section 2.2)
    ========================================================================== */
 
-.section-context-menu {
+.section-context-menu,
+.board-context-menu {
   position: fixed;
-  background: #18191c;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 16px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18);
   padding: 8px;
-  min-width: 270px;
+  min-width: 240px;
   z-index: 3500;
   display: flex;
   flex-direction: column;
   animation: popoverFadeIn 0.15s cubic-bezier(0.16, 1, 0.3, 1);
   user-select: none;
+  color: #111111;
 }
 
-.section-context-menu[hidden] {
+.section-context-menu[hidden],
+.board-context-menu[hidden] {
   display: none !important;
 }
 
@@ -5518,7 +5563,10 @@ body.dark-mode .card-context-menu,
 .card-context-menu.dark-theme,
 body.aurora-theme .section-context-menu,
 body.dark-mode .section-context-menu,
-.section-context-menu.dark-theme {
+.section-context-menu.dark-theme,
+body.aurora-theme .board-context-menu,
+body.dark-mode .board-context-menu,
+.board-context-menu.dark-theme {
   background: #181818 !important;
   color: #ffffff !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;
@@ -5528,21 +5576,27 @@ body.dark-mode .section-context-menu,
 body.aurora-theme .card-context-menu .menu-action-item,
 body.dark-mode .card-context-menu .menu-action-item,
 body.aurora-theme .section-context-menu .menu-action-item,
-body.dark-mode .section-context-menu .menu-action-item {
+body.dark-mode .section-context-menu .menu-action-item,
+body.aurora-theme .board-context-menu .menu-action-item,
+body.dark-mode .board-context-menu .menu-action-item {
   color: #ffffff !important;
 }
 
 body.aurora-theme .card-context-menu .menu-action-item svg,
 body.dark-mode .card-context-menu .menu-action-item svg,
 body.aurora-theme .section-context-menu .menu-action-item svg,
-body.dark-mode .section-context-menu .menu-action-item svg {
+body.dark-mode .section-context-menu .menu-action-item svg,
+body.aurora-theme .board-context-menu .menu-action-item svg,
+body.dark-mode .board-context-menu .menu-action-item svg {
   color: rgba(255, 255, 255, 0.7) !important;
 }
 
 body.aurora-theme .card-context-menu .menu-action-item:hover,
 body.dark-mode .card-context-menu .menu-action-item:hover,
 body.aurora-theme .section-context-menu .menu-action-item:hover,
-body.dark-mode .section-context-menu .menu-action-item:hover {
+body.dark-mode .section-context-menu .menu-action-item:hover,
+body.aurora-theme .board-context-menu .menu-action-item:hover,
+body.dark-mode .board-context-menu .menu-action-item:hover {
   background: rgba(255, 255, 255, 0.08) !important;
   color: #ffffff !important;
 }
@@ -5550,7 +5604,9 @@ body.dark-mode .section-context-menu .menu-action-item:hover {
 body.aurora-theme .card-context-menu .menu-action-item:hover svg,
 body.dark-mode .card-context-menu .menu-action-item:hover svg,
 body.aurora-theme .section-context-menu .menu-action-item:hover svg,
-body.dark-mode .section-context-menu .menu-action-item:hover svg {
+body.dark-mode .section-context-menu .menu-action-item:hover svg,
+body.aurora-theme .board-context-menu .menu-action-item:hover svg,
+body.dark-mode .board-context-menu .menu-action-item:hover svg {
   color: #ffffff !important;
 }
 
@@ -5559,7 +5615,9 @@ body.dark-mode .card-context-menu .menu-divider,
 body.aurora-theme .card-context-menu .menu-item-divider,
 body.dark-mode .card-context-menu .menu-item-divider,
 body.aurora-theme .section-context-menu .menu-divider,
-body.dark-mode .section-context-menu .menu-divider {
+body.dark-mode .section-context-menu .menu-divider,
+body.aurora-theme .board-context-menu .menu-divider,
+body.dark-mode .board-context-menu .menu-divider {
   background: rgba(255, 255, 255, 0.12) !important;
 }
 
@@ -11854,5 +11912,328 @@ body.dark-theme .sidebar-folder-item.active {
 .sidebar-folder-item .folder-delete-btn:hover {
   color: #ef4444;
 }
+
+/* ==========================================================================
+   Board Loading Shimmer Skeleton
+   ========================================================================== */
+@keyframes padlesShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+body.is-loading-board .add-section-wrapper,
+body.is-loading-board .surface-builder-line,
+body.is-loading-board #new-post-button-container {
+  display: none !important;
+}
+
+body.is-loading-board #boardTitle {
+  color: transparent !important;
+  width: 240px;
+  height: 28px;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.08) 25%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(255, 255, 255, 0.08) 75%
+  );
+  background-size: 200% 100%;
+  animation: padlesShimmer 1.4s ease-in-out infinite;
+  user-select: none;
+}
+
+.board-skeleton-column {
+  flex-shrink: 0;
+  width: 272px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.08) 25%,
+    rgba(255, 255, 255, 0.2) 50%,
+    rgba(255, 255, 255, 0.08) 75%
+  );
+  background-size: 200% 100%;
+  animation: padlesShimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton-tab {
+  width: 148px;
+  height: 32px;
+  border-radius: 8px 12px 8px 8px;
+}
+
+.skeleton-add-pill {
+  width: 256px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.skeleton-card {
+  width: 256px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Custom Wallpaper Display Modes (Fill / Tile / Blur) */
+.wallpaper-mode-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+body.light-theme .wallpaper-mode-bar {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.wallpaper-mode-btn {
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+body.light-theme .wallpaper-mode-btn {
+  color: rgba(0, 0, 0, 0.68);
+}
+
+.wallpaper-mode-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+body.light-theme .wallpaper-mode-btn:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: #111111;
+}
+
+.wallpaper-mode-btn.active {
+  background: #fec006;
+  color: #111111;
+}
+
+body.light-theme .wallpaper-mode-btn.active {
+  background: #111111;
+  color: #ffffff;
+}
+
+body.wallpaper-mode-blur .board-container {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* Smooth Horizontal Board Scrolling Controls */
+.board-container.can-pan {
+  cursor: grab;
+}
+
+.board-container.is-panning,
+.board-container.is-panning * {
+  cursor: grabbing !important;
+  user-select: none !important;
+}
+
+.board-scroll-arrow {
+  position: fixed;
+  top: 54%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(17, 17, 17, 0.65);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  cursor: pointer;
+  z-index: 60;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  transition: opacity 0.2s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+
+.board-scroll-arrow-left {
+  left: 14px;
+}
+
+.board-scroll-arrow-right {
+  right: 14px;
+}
+
+.board-scroll-arrow.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.board-scroll-arrow:hover {
+  background: rgba(17, 17, 17, 0.85);
+  transform: translateY(-50%) scale(1.06);
+}
+
+body.light-theme .board-scroll-arrow {
+  background: rgba(255, 255, 255, 0.85);
+  color: #111111;
+  border-color: rgba(0, 0, 0, 0.1);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+}
+
+body.light-theme .board-scroll-arrow:hover {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+/* Composer Formatting Toolbar & Rich Text Rendering (.composer-scroll-area is always #ffffff) */
+.composer-format-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 4px 6px;
+  margin-bottom: 6px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.05);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.composer-format-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+
+.composer-format-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: rgba(17, 17, 17, 0.85);
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.composer-format-btn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.08);
+  color: #111111;
+}
+
+.composer-format-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.composer-format-btn.active {
+  background: #111111;
+  color: #ffffff;
+}
+
+.composer-format-divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(0, 0, 0, 0.14);
+  margin: 0 4px;
+}
+
+.composer-body-editor {
+  height: auto;
+  min-height: 76px;
+  max-height: 240px;
+  overflow-y: auto;
+  outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.composer-body-editor:empty::before {
+  content: attr(data-placeholder);
+  color: #9ca3af;
+  pointer-events: none;
+}
+
+/* Rich Text Content Formatting (Cards, Editor, Detail & Slideshow) */
+.card-text-content p {
+  margin: 0 0 8px 0;
+}
+
+.card-text-content p:last-child {
+  margin-bottom: 0;
+}
+
+.card-text-content ul,
+.card-text-content ol {
+  margin: 4px 0 8px 0;
+  padding-left: 20px;
+}
+
+.card-text-content ul:last-child,
+.card-text-content ol:last-child {
+  margin-bottom: 0;
+}
+
+.card-text-content ul {
+  list-style-type: disc;
+}
+
+.card-text-content ol {
+  list-style-type: decimal;
+}
+
+.card-text-content li {
+  margin-bottom: 3px;
+}
+
+.card-text-content code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.detail-text-presentation code,
+.detail-post-body code,
+.slideshow-slide-body code {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.card-text-content a {
+  color: #2563eb;
+  text-decoration: underline;
+  word-break: break-word;
+}
+
+.detail-text-presentation a,
+.detail-post-body a,
+.slideshow-slide-body a {
+  color: #60a5fa;
+}
+
+
 
 

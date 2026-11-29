@@ -4,6 +4,7 @@ env
 env.local
 .git
 .gitignore
+.wrangler
 .agents
 docs
 scratch
