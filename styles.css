@@ -3,6 +3,8 @@
    Theme: Aurora Cosmic Space with Powder Cyan Cards
    ========================================================================== */
 
+@layer reset, tokens, layout, components, modals;
+
 :root {
   /* Cosmic Aurora Background Tokens */
   --bg-deep-space: #03181e;
@@ -32,17 +34,29 @@
   --border-glass: rgba(255, 255, 255, 0.15);
   --text-white: #ffffff;
   --text-light-cyan: #9dd8e0;
+
+  /* Centralized Z-Index Scale */
+  --z-base: 1;
+  --z-sticky: 100;
+  --z-topbar: 500;
+  --z-popover: 1800;
+  --z-modal: 2000;
+  --z-overlay: 9000;
+  --z-toast: 10000;
+  --z-tools-hub: 100000;
 }
 
-/* Reset & Base */
-*, *::before, *::after {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
+@layer reset {
+  /* Reset & Base */
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
 
-[hidden] {
-  display: none !important;
+  [hidden] {
+    display: none !important;
+  }
 }
 
 /* ==========================================================================
@@ -1771,7 +1785,7 @@ body.dark-mode .bulk-menu-tail,
   flex-direction: column !important;
   position: relative;
   transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), height 0.15s ease-out;
-  overflow: hidden !important;
+  overflow: visible !important;
   font-family: "Inter var", Inter, -apple-system, sans-serif !important;
   transform-origin: bottom center;
 }
@@ -1783,6 +1797,7 @@ body.dark-mode .bulk-menu-tail,
   max-height: calc(100vh - 64px) !important;
 }
 
+body.dark-mode .composer-card:not(.is-editing-mode),
 body.dark-theme .composer-card:not(.is-editing-mode),
 body.aurora-theme .composer-card:not(.is-editing-mode) {
   background: rgb(17, 17, 17) !important;
@@ -1790,35 +1805,54 @@ body.aurora-theme .composer-card:not(.is-editing-mode) {
   border-color: rgba(255, 255, 255, 0.08) !important;
 }
 
+body.dark-mode .composer-card:not(.is-editing-mode) .composer-bottom-bar,
+body.dark-theme .composer-card:not(.is-editing-mode) .composer-bottom-bar,
+body.aurora-theme .composer-card:not(.is-editing-mode) .composer-bottom-bar {
+  background: rgb(17, 17, 17) !important;
+}
+
+body.dark-mode .composer-card:not(.is-editing-mode) .composer-selector-pill,
+body.dark-theme .composer-card:not(.is-editing-mode) .composer-selector-pill,
+body.aurora-theme .composer-card:not(.is-editing-mode) .composer-selector-pill {
+  background: #242527 !important;
+  color: #ffffff !important;
+}
+
+body.dark-mode .composer-card:not(.is-editing-mode) .composer-header-btn,
 body.dark-theme .composer-card:not(.is-editing-mode) .composer-header-btn,
 body.aurora-theme .composer-card:not(.is-editing-mode) .composer-header-btn {
   background: rgb(26, 26, 26) !important;
   color: rgba(255, 255, 255, 0.7) !important;
 }
 
+body.dark-mode .composer-card:not(.is-editing-mode) .composer-submit-btn:disabled,
 body.dark-theme .composer-card:not(.is-editing-mode) .composer-submit-btn:disabled,
 body.aurora-theme .composer-card:not(.is-editing-mode) .composer-submit-btn:disabled {
   background: rgba(239, 244, 250, 0.14) !important;
   color: rgba(255, 255, 255, 0.2) !important;
 }
 
+body.dark-mode .composer-card:not(.is-editing-mode) .composer-title-input,
 body.dark-theme .composer-card:not(.is-editing-mode) .composer-title-input,
 body.aurora-theme .composer-card:not(.is-editing-mode) .composer-title-input {
   color: rgb(255, 255, 255) !important;
   background: transparent !important;
 }
 
+body.dark-mode .composer-card:not(.is-editing-mode) .composer-title-input::placeholder,
 body.dark-theme .composer-card:not(.is-editing-mode) .composer-title-input::placeholder,
 body.aurora-theme .composer-card:not(.is-editing-mode) .composer-title-input::placeholder {
   color: rgba(255, 255, 255, 0.4) !important;
 }
 
+body.dark-mode .composer-card:not(.is-editing-mode) .composer-body-input,
 body.dark-theme .composer-card:not(.is-editing-mode) .composer-body-input,
 body.aurora-theme .composer-card:not(.is-editing-mode) .composer-body-input {
   color: rgb(255, 255, 255) !important;
   background: transparent !important;
 }
 
+body.dark-mode .composer-card:not(.is-editing-mode) .composer-body-input::placeholder,
 body.dark-theme .composer-card:not(.is-editing-mode) .composer-body-input::placeholder,
 body.aurora-theme .composer-card:not(.is-editing-mode) .composer-body-input::placeholder {
   color: rgba(255, 255, 255, 0.4) !important;
@@ -2282,6 +2316,11 @@ body.aurora-theme .composer-card:not(.is-editing-mode) .composer-footer-chip {
    Padlet Popovers (Picture 2 & 3)
    ========================================================================== */
 
+.bottom-popover-anchor {
+  position: relative;
+  display: inline-flex;
+}
+
 .padlet-popover {
   position: absolute;
   bottom: calc(100% + 10px);
@@ -2411,7 +2450,7 @@ body.aurora-theme .composer-card:not(.is-editing-mode) .composer-footer-chip {
 .popover-header-title {
   font-size: 16px;
   font-weight: 700;
-  color: #ffffff;
+  color: #111111;
   text-align: center;
   flex: 1;
   padding-left: 36px;
@@ -2446,10 +2485,10 @@ body.aurora-theme .composer-card:not(.is-editing-mode) .composer-footer-chip {
   justify-content: space-between;
   padding: 11px 6px;
   cursor: pointer;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
   font-size: 14.5px;
   font-weight: 600;
-  color: #ffffff;
+  color: #111111;
   transition: background 0.12s ease;
   border-radius: 8px;
 }
@@ -2459,7 +2498,40 @@ body.aurora-theme .composer-card:not(.is-editing-mode) .composer-footer-chip {
 }
 
 .section-option-row:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: #f3f4f6;
+}
+
+/* Dark Mode Popover Theme */
+body.dark-mode .padlet-popover,
+body.dark-theme .padlet-popover {
+  background: #18191c;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+body.dark-mode .padlet-popover .popover-title-row,
+body.dark-theme .padlet-popover .popover-title-row,
+body.dark-mode .padlet-popover .color-option-name,
+body.dark-theme .padlet-popover .color-option-name,
+body.dark-mode .padlet-popover .popover-header-title,
+body.dark-theme .padlet-popover .popover-header-title,
+body.dark-mode .padlet-popover .section-option-row,
+body.dark-theme .padlet-popover .section-option-row {
+  color: #ffffff;
+}
+
+body.dark-mode .padlet-popover .color-option-row,
+body.dark-theme .padlet-popover .color-option-row,
+body.dark-mode .padlet-popover .section-option-row,
+body.dark-theme .padlet-popover .section-option-row {
+  border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+body.dark-mode .padlet-popover .color-option-row:hover,
+body.dark-theme .padlet-popover .color-option-row:hover,
+body.dark-mode .padlet-popover .section-option-row:hover,
+body.dark-theme .padlet-popover .section-option-row:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .section-option-title {
@@ -5560,8 +5632,106 @@ body.dark-mode .section-context-menu .menu-divider {
   width: 100%;
   height: 100%;
   display: flex;
+  flex-direction: column;
+  gap: 14px;
   align-items: center;
   justify-content: center;
+}
+
+.media-attachment-file-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.05);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  margin-bottom: 6px;
+}
+
+.file-badge-pill {
+  flex-shrink: 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.file-card-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.file-card-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #111111;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-card-size {
+  font-size: 11.5px;
+  color: #64748b;
+}
+
+.detail-doc-iframe {
+  width: 92%;
+  height: 70vh;
+  border: none;
+  border-radius: 16px;
+  background: #ffffff;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.detail-text-preview {
+  width: 90%;
+  max-width: 780px;
+  max-height: 68vh;
+  overflow: auto;
+  padding: 20px 24px;
+  border-radius: 16px;
+  background: #141619;
+  color: #e5e7eb;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.detail-media-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.detail-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.detail-toolbar-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 .detail-media-canvas img {
@@ -9172,6 +9342,96 @@ body.theme-corkboard {
 }
 
 /* Shared Card Core */
+.auth-verify-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 24px 8px 12px;
+  gap: 14px;
+  color: #ffffff;
+}
+
+.auth-verify-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(255, 64, 129, 0.16);
+  color: #ff4081;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.auth-verify-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.auth-verify-desc {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.72);
+  max-width: 340px;
+}
+
+.auth-verify-desc strong {
+  color: #ffffff;
+  word-break: break-all;
+}
+
+.auth-verify-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.auth-verify-btn-primary {
+  width: 100%;
+  height: 44px;
+  border-radius: 9999px;
+  border: none;
+  background: #ff4081;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.auth-verify-btn-primary:hover {
+  opacity: 0.9;
+}
+
+.auth-verify-btn-secondary {
+  width: 100%;
+  height: 40px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.auth-verify-btn-secondary:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.auth-verify-btn-secondary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .padlet-auth-card {
   width: 375px;
   max-width: 100%;

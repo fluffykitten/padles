@@ -1,216 +1,17 @@
 /**
- * Padles — Shelf / Section Board Application
+ * Padles � Shelf / Section Board Application
  * Features Padlet-authentic Dark Post Composer, multi-tool attachments bar,
  * color & section selectors, and real-time live search integration.
  */
 
-// Available Color Palettes for Cards
-// Available Color Palettes for Cards (Picture 2: White + Pastel Red, Yellow, Green, Blue, Purple)
-const PALETTES = [
-  { id: 'white', name: 'White', hex: '#ffffff', dot: '#ffffff', cardBg: '#ffffff', border: '#e2e8f0', textColor: '#0f172a' },
-  { id: 'red', name: 'Red', hex: '#ff5c5c', dot: '#ff5c5c', cardBg: '#ffe4e6', border: '#fecdd3', textColor: '#881337' },
-  { id: 'yellow', name: 'Yellow', hex: '#fbbf24', dot: '#fbbf24', cardBg: '#fef9c3', border: '#fef08a', textColor: '#713f12' },
-  { id: 'green', name: 'Green', hex: '#34d399', dot: '#34d399', cardBg: '#dcfce7', border: '#bbf7d0', textColor: '#14532d' },
-  { id: 'blue', name: 'Blue', hex: '#38bdf8', dot: '#38bdf8', cardBg: '#e0f2fe', border: '#bae6fd', textColor: '#0c4a6e' },
-  { id: 'purple', name: 'Purple', hex: '#a855f7', dot: '#a855f7', cardBg: '#f3e8ff', border: '#e9d5ff', textColor: '#581c87' }
-];
+import { escapeHtml, sanitizeUrl } from './src/core/sanitize.js';
+import { PALETTES, TOOL_GROUPS, ALL_TOOLS } from './src/core/tools-config.js';
+import { formatTimeAgo } from './src/core/time.js';
+import { classifyMedia, formatFileSize, triggerDownload } from './src/core/media-utils.js';
 
-// Padlet-Authentic 4 Signature Color Groups (Extracted via CDP from Live Padlet)
-const TOOL_GROUPS = [
-  {
-    "id": "grape",
-    "color": "grape",
-    "tools": [
-      {
-        "id": "padlet",
-        "name": "Padles",
-        "testid": "attachAnotherPadletButton",
-        "ariaLabel": "Attach another padles",
-        "colorClass": "grape",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 768 768\" height=\"24\" width=\"24\" version=\"1.1\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\">\n<g id=\"icomoon-ignore\">\n</g>\n<path d=\"M364.166 88.625c20.704 0.317 40.099 12.998 48.25 31.969l83.312 193.5 83.907-36.156c4.009-1.726 8.445-2.686 12.905-2.688h76.157c3.056 0.001 6.080 0.445 8.969 1.281 0.112 0.030 0.265 0.063 0.374 0.094 0.583 0.166 1.069 0.339 1.437 0.469 2.038 0.698 3.933 1.607 5.75 2.687 1.111 0.655 2.419 1.478 3.686 2.501 2.071 1.645 4.019 3.649 5.719 5.938 0.048 0.058 0.115 0.129 0.157 0.188l0.125 0.156 2.249 3.469 0.128 0.218c0.035 0.067 0.473 0.852 0.781 1.5l41.875 76.592c7.072 12.973 6.871 28.397-0.656 41.095-7.508 12.614-21.175 20.467-35.815 20.47-6.224-0.003-12.281-1.392-17.907-4.064l-42.217-20.092-90.938 142.592-53.936 94.125c-10.509 21.133-32.096 34.899-56.563 34.909-2.352 0-4.745-0.115-7.094-0.374l-6.998-1.19-64.157-14.624-64.126 14.624c-4.582 1.034-9.344 1.565-14.063 1.565-22.678-0.007-42.862-11.821-54.094-30.346l-0.125-0.217-0.062-0.064c-0.262-0.419-0.528-0.915-0.812-1.437l-193.75-338.062-7.562-12.812 0.032-0.031c-0.068-0.11-0.123-0.229-0.188-0.344l-0.062 0.031c-0.123-0.214-0.194-0.472-0.313-0.687-0.069-0.146-0.155-0.286-0.219-0.438-7.378-13.684-7.267-29.824 0.563-43.313 8.005-13.751 22.76-22.399 38.657-22.406 7.534 0.001 15 1.976 21.625 5.625l142.719 78.656 83.063-192.969c8.169-18.907 27.542-31.619 48.249-31.937h0.97zM265.603 620.188l0.125 0.407c2.495 10.899 13.357 17.75 24.281 15.28l62.406-14.188-9.655-120.938-119.189-35.187 42.032 154.627zM384.605 500.749l-9.689 120.938 62.471 14.188c10.928 2.471 21.772-4.396 24.25-15.28l0.125-0.439 42-154.563-119.156 35.156zM512.729 353.657l36.032 83.623 1.718 5.187c0.857 3.517 1.126 7.165 0.781 10.784l-1.001 5.404-7.155 26.282 106.342-166.656h-54.717l-82 35.376zM66.479 272.813c-0.32 0.328-0.459 0.676-0.5 0.906-0.023 0.139-0.064 0.452 0.25 1l115.75 201.938-4.875-18c-1.925-7.078-1.365-14.643 1.531-21.376l36.125-84.061-146.375-80.688c-0.554-0.304-0.86-0.274-1-0.25-0.232 0.046-0.583 0.203-0.906 0.531zM223.573 441.625l118.936 16.999 9.939-316.374-128.875 299.376zM384.761 458.624l118.999-16.999-128.873-299.407 9.875 316.405zM662.887 369.437l37.124 17.626-28-51.28-9.123 33.655z\"></path>\n</svg>"
-      },
-      {
-        "id": "upload",
-        "name": "Upload",
-        "testid": "contentPickerSourceUploadButton",
-        "ariaLabel": "Upload a file",
-        "colorClass": "grape",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M8.333 2.667c-1.654 0-3 1.346-3 3v20.667c0 1.654 1.346 3 3 3h15v-2h-15c-.551 0-1-.449-1-1V5.667c0-.551.449-1 1-1H16v5.667c0 1.654 1.346 3 3 3h5.667v4.233c.304-.145.641-.233 1-.233s.696.088 1 .233v-5.233a1 1 0 0 0-.293-.707L17.707 2.96A1 1 0 0 0 17 2.667zM18 6.081l5.253 5.253H19c-.551 0-1-.449-1-1zm7.667 12.586a1 1 0 0 0-.707.293l-3.333 3.333a1 1 0 0 0 1.414 1.414l1.626-1.626v7.586a1 1 0 1 0 2 0v-7.586l1.626 1.626a.999.999 0 1 0 1.414-1.414l-3.333-3.333a1 1 0 0 0-.707-.293\"></path></svg>"
-      },
-      {
-        "id": "link",
-        "name": "Link",
-        "testid": "contentPickerSourceLinkButton",
-        "ariaLabel": "Attach a link",
-        "colorClass": "grape",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M8.667 8.667c-4.038 0-7.333 3.295-7.333 7.333s3.295 7.333 7.333 7.333h3a1 1 0 0 0 .936-.614 1 1 0 0 0-.936-1.386h-3c-2.958 0-5.333-2.376-5.333-5.333s2.376-5.333 5.333-5.333h3a1 1 0 0 0 .936-.614 1 1 0 0 0-.936-1.386zm11.666 0a1 1 0 0 0-.937.614q-.078.185-.077.386a.8.8 0 0 0 .077.386 1 1 0 0 0 .55.542c.123.05.255.074.387.072h3c2.958 0 5.333 2.376 5.333 5.333s-2.376 5.333-5.333 5.333h-3a1 1 0 0 0-.937.614q-.078.185-.077.386a.8.8 0 0 0 .077.386 1 1 0 0 0 .55.542c.123.05.255.074.387.072h3c4.038 0 7.333-3.295 7.333-7.333s-3.295-7.333-7.333-7.333zM7.667 15a1 1 0 0 0-.936.614A1 1 0 0 0 7.667 17h16.667a1 1 0 0 0 .937-.614q.077-.185.077-.386a.8.8 0 0 0-.077-.386 1 1 0 0 0-.55-.542 1 1 0 0 0-.387-.072z\"></path></svg>"
-      }
-    ]
-  },
-  {
-    "id": "oceanic",
-    "color": "oceanic",
-    "tools": [
-      {
-        "id": "camera",
-        "name": "Camera",
-        "testid": "contentPickerSourceCameraButton",
-        "ariaLabel": "Take a photo",
-        "colorClass": "oceanic",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M12.958 4c-1.56 0-2.957.995-3.466 2.47L8.963 8H6.071a4.087 4.087 0 0 0-4.072 4.072v11.19a4.09 4.09 0 0 0 4.072 4.073h19.19a4.09 4.09 0 0 0 4.073-4.073v-11.19A4.09 4.09 0 0 0 25.261 8h-2.279l-.529-1.53-.001-.001A3.67 3.67 0 0 0 18.987 4zm0 2h6.03a1.66 1.66 0 0 1 1.576 1.122l.762 2.204a1 1 0 0 0 .945.673h2.991c1.156 0 2.072.916 2.073 2.073v11.189a2.06 2.06 0 0 1-2.073 2.073H6.072A2.06 2.06 0 0 1 4 23.261v-11.19c0-1.156.915-2.072 2.072-2.072h3.605a1 1 0 0 0 .945-.673l.76-2.204A1.66 1.66 0 0 1 12.958 6M16 11.333c-3.302 0-6 2.698-6 6s2.698 6 6 6 6-2.698 6-6-2.698-6-6-6m0 2c2.221 0 4 1.779 4 4s-1.779 4-4 4-4-1.779-4-4 1.779-4 4-4\"></path></svg>"
-      },
-      {
-        "id": "video",
-        "name": "Video recorder",
-        "testid": "contentPickerSourceVideoButton",
-        "ariaLabel": "Record a video",
-        "colorClass": "oceanic",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M7 6a4.35 4.35 0 0 0-4.333 4.333v11.333A4.35 4.35 0 0 0 7 25.999h11.333a4.35 4.35 0 0 0 4.333-4.333v-.9l5.152 3.091a.999.999 0 0 0 1.514-.859v-14a1 1 0 0 0-.304-.718 1.01 1.01 0 0 0-.727-.282 1 1 0 0 0-.484.142l-5.152 3.091v-.9a4.35 4.35 0 0 0-4.333-4.333H6.999zm0 2h11.333c1.3 0 2.333 1.033 2.333 2.333v11.333c0 1.3-1.033 2.333-2.333 2.333H7a2.32 2.32 0 0 1-2.333-2.333V10.333C4.667 9.033 5.7 8 7 8m20.333 2.767v10.466l-4.667-2.799v-4.867z\"></path></svg>"
-      },
-      {
-        "id": "audio",
-        "name": "Audio recorder",
-        "testid": "contentPickerSourceAudioButton",
-        "ariaLabel": "Record an audio",
-        "colorClass": "oceanic",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M16 1.333c-3.302 0-6 2.698-6 6v10c0 3.302 2.698 6 6 6s6-2.698 6-6v-10c0-3.302-2.698-6-6-6m0 2c2.221 0 4 1.779 4 4v10c0 2.221-1.779 4-4 4s-4-1.779-4-4v-10c0-2.221 1.779-4 4-4M6.984 13.986A1 1 0 0 0 6 15v2.333c0 5.174 3.956 9.445 9 9.949v3.051a1 1 0 0 0 .614.937 1.003 1.003 0 0 0 1.314-.55c.049-.123.074-.255.072-.387v-3.051c5.044-.504 9-4.775 9-9.949V15a1 1 0 0 0-.614-.937A1 1 0 0 0 24 15v2.333a7.98 7.98 0 0 1-7.882 7.993 1 1 0 0 0-.243 0A7.98 7.98 0 0 1 8 17.333V15a1 1 0 0 0-.293-.722q-.143-.143-.332-.219a.8.8 0 0 0-.391-.073\"></path></svg>"
-      },
-      {
-        "id": "screenrecord",
-        "name": "Screen recorder",
-        "testid": "contentPickerSourceScreenRecordButton",
-        "ariaLabel": "Record your screen",
-        "colorClass": "oceanic",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M5.667 4.667A3.68 3.68 0 0 0 2 8.334v15.333a3.68 3.68 0 0 0 3.667 3.667h20.667a3.68 3.68 0 0 0 3.667-3.667V8.334a3.68 3.68 0 0 0-3.667-3.667zm0 2h20.667c.932 0 1.667.735 1.667 1.667v15.333c0 .932-.735 1.667-1.667 1.667H5.667A1.653 1.653 0 0 1 4 23.667V8.334c0-.932.735-1.667 1.667-1.667m7 6.666A.667.667 0 0 0 12 14v4a.667.667 0 0 0 1.334 0v-.667h.667l.799 1.066a.668.668 0 0 0 1.067-.8l-.569-.758c.426-.367.702-.904.702-1.509 0-1.103-.897-2-2-2h-1.333zm5.333 0a.667.667 0 0 0-.667.667v4c0 .368.299.667.667.667h2a.667.667 0 0 0 0-1.334h-1.333v-.667h1a.667.667 0 0 0 0-1.334h-1v-.667H20a.667.667 0 0 0 0-1.334h-2zm5.529 0c-1.21 0-2.195 1.196-2.195 2.667s.985 2.667 2.195 2.667a1.95 1.95 0 0 0 1.73-1.04.667.667 0 0 0-1.198-.586.62.62 0 0 1-.533.293c-.459 0-.862-.623-.862-1.333s.403-1.333.862-1.333c.349 0 .506.249.538.303a.667.667 0 0 0 1.192-.596 1.95 1.95 0 0 0-1.73-1.04zM8.667 14a2 2 0 1 0 .001 4.001A2 2 0 0 0 8.667 14m4.666.667H14a.668.668 0 0 1 0 1.334h-.667v-1.333z\"></path></svg>"
-      },
-      {
-        "id": "draw",
-        "name": "Draw",
-        "testid": "contentPickerSourceDrawButton",
-        "ariaLabel": "Draw something",
-        "colorClass": "oceanic",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M28.967 3.314a1 1 0 0 0-.862.573l-2.922 5.844-5.471-2.189.909-2.91a1 1 0 0 0-.144-.903 1 1 0 0 0-.818-.408 1 1 0 0 0-.947.715l-3.18 10.176c-1.507.23-2.827.769-3.767 1.716-1.181 1.189-1.898 2.763-2.392 4.46-.658 2.262-1.272 4.532-3.139 6.28H3a1 1 0 0 0-.716.288 1.004 1.004 0 0 0 0 1.424 1 1 0 0 0 .716.288h7.333c4.1 0 7.258-.593 9.506-1.915s3.494-3.498 3.494-6.085c0-.704-.199-1.35-.404-1.988q.054-.073.094-.156l3.466-6.931q.095-.133.143-.289l3.262-6.522a1.001 1.001 0 0 0-.927-1.466zm-9.854 6.142 5.173 2.069-2.512 5.022c-1.024-1.267-2.464-2.094-4.143-2.35zM16.667 16a4.65 4.65 0 0 1 4.667 4.667c0 2.006-.755 3.329-2.507 4.359s-4.594 1.641-8.494 1.641H8.918c1.34-1.885 1.871-3.988 2.375-5.72.439-1.509 1.056-2.768 1.892-3.611S15.057 16 16.667 16\"></path></svg>"
-      }
-    ]
-  },
-  {
-    "id": "park",
-    "color": "park",
-    "tools": [
-      {
-        "id": "poll",
-        "name": "Poll",
-        "testid": "makeAPollButton",
-        "ariaLabel": "Make a poll",
-        "colorClass": "park",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M16 2.665c-7.352 0-13.333 5.982-13.333 13.333 0 2.184.575 4.225 1.508 6.044L2.73 27.217c-.337 1.202.852 2.391 2.055 2.055l5.178-1.445c1.818.931 3.856 1.505 6.038 1.505 7.352 0 13.333-5.981 13.333-13.333S23.353 2.666 16.001 2.666zm0 2c6.271 0 11.333 5.062 11.333 11.333S22.27 27.331 16 27.331c-2.001 0-3.873-.52-5.505-1.43a1 1 0 0 0-.755-.09l-4.924 1.374 1.375-4.922a1 1 0 0 0-.09-.756 11.26 11.26 0 0 1-1.434-5.509A11.32 11.32 0 0 1 16 4.665M20.667 10c-.737 0-1.333.597-1.333 1.333v9.333a1.333 1.333 0 1 0 2.666 0v-9.333c0-.737-.597-1.333-1.333-1.333m-9.334 2.667c-.737 0-1.333.597-1.333 1.333v6.667a1.333 1.333 0 1 0 2.666 0V14c0-.737-.597-1.333-1.333-1.333M16 15.333c-.737 0-1.333.597-1.333 1.333v4a1.333 1.333 0 1 0 2.666 0v-4c0-.737-.597-1.333-1.333-1.333\"></path></svg>"
-      },
-      {
-        "id": "aiimagesearch",
-        "name": "AI image",
-        "testid": "contentPickerSourceAiImageSearchButton",
-        "ariaLabel": "Use AI Art Generator",
-        "colorClass": "park",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 768 768\" height=\"24\" width=\"24\" version=\"1.1\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\">\n<g id=\"icomoon-ignore\">\n</g>\n<path d=\"M296.317 152.375c13.246 0.007 23.994 10.754 24 24-0.007 13.247-10.754 23.993-24 24h-128c-22.085 0.004-39.995 17.915-40 40v359.814c0 2.246 0.205 4.445 0.563 6.592l175.937-164.157c35.593-33.219 91.401-31.241 124.531 4.438l146.249 157.501c0.157-1.44 0.281-2.896 0.281-4.375v-153.814c0.003-13.251 10.749-24 24-24 13.248 0.007 23.997 10.752 24 24v153.814c-0.003 48.592-39.408 87.991-88 88h-367.562c-48.595-0.007-87.995-39.408-88-88v-359.814c0.004-48.595 39.405-87.996 88-88h128zM394.16 479.719c-15.059-16.208-40.416-17.123-56.592-2.032l-173.814 162.189c1.495 0.169 3.022 0.313 4.562 0.313h367.562c2.282-0.003 4.512-0.26 6.688-0.627l-148.406-159.843z\"></path>\n<path d=\"M533.287 79.813c9.127 0 18.278 4.876 22.375 14.719l27.344 66.125 1.75 3.687c4.474 8.32 11.815 14.888 20.781 18.5l67.155 26.937c19.99 8.066 19.99 35.972 0 44l-67.155 27.032-3.718 1.688c-8.458 4.407-15.143 11.634-18.813 20.469l-27.344 66.094-1.783 3.436c-9.885 16.148-35.225 15.005-42.874-3.436l-27.436-66.094c-4.154-10.054-12.285-18.028-22.535-22.156l-67.091-27.032c-19.988-8.067-19.988-35.971 0-44l67.091-26.937c10.211-4.091 18.343-12.096 22.535-22.187l27.436-66.125c4.073-9.842 13.155-14.718 22.282-14.719zM527.879 179.063c-8.032 19.328-22.589 35.068-40.906 44.625l-8.092 3.719-10.969 4.406 11.063 4.469c21.981 8.856 39.728 26.131 48.905 48.281l5.437 13 5.344-12.969 0.032-0.031 3.843-8.063c8.432-15.634 21.367-28.339 37.063-36.531l8.096-3.719 10.999-4.438-11.095-4.438c-21.997-8.863-39.766-26.168-48.938-48.344l-5.344-13-5.437 13.031z\"></path>\n<path d=\"M243.941 272.719c25.293 0.005 45.781 20.491 45.781 45.75-0.003 25.256-20.49 45.745-45.781 45.748-25.291-0.003-45.809-20.493-45.812-45.748 0-25.259 20.52-45.745 45.812-45.75z\"></path>\n</svg>"
-      },
-      {
-        "id": "aitalk",
-        "name": "AI speech",
-        "testid": "contentPickerSourceAiTalkButton",
-        "ariaLabel": "Use AI Speech Generator",
-        "colorClass": "park",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M17.667 2.667A2.35 2.35 0 0 0 15.334 5v10a1 1 0 0 0 .618.923 1 1 0 0 0 1.09-.216l3.04-3.04h7.586a2.35 2.35 0 0 0 2.333-2.333V5.001a2.35 2.35 0 0 0-2.333-2.333h-10zm0 2h10A.32.32 0 0 1 28 5v5.333a.32.32 0 0 1-.333.333h-8a1 1 0 0 0-.707.293l-1.626 1.626V4.999c0-.196.137-.333.333-.333zm-8.334 5.498c-1.458 0-2.679.583-3.466 1.469s-1.159 2.029-1.159 3.158.371 2.27 1.159 3.156 2.008 1.469 3.466 1.469c2.543 0 4.625-2.082 4.625-4.625s-2.082-4.626-4.625-4.626zm0 2c1.462 0 2.625 1.165 2.625 2.626s-1.163 2.625-2.625 2.625c-.958 0-1.55-.323-1.971-.797s-.654-1.144-.654-1.828.233-1.355.654-1.828 1.013-.798 1.971-.798m-5.056 8.502c-1.208 0-2.319.917-2.319 2.173v2.055c0 1.379.959 2.52 2.272 3.264s3.062 1.176 5.102 1.176 3.789-.431 5.103-1.176 2.273-1.886 2.273-3.264V22.84c0-1.255-1.111-2.173-2.32-2.173zm0 2h10.111c.249 0 .32.133.32.173v2.055c0 .421-.333 1-1.259 1.525s-2.366.915-4.117.915-3.188-.39-4.115-.915c-.926-.525-1.259-1.103-1.259-1.525V22.84c0-.04.071-.173.319-.173\"></path></svg>"
-      },
-      {
-        "id": "photoalbum",
-        "name": "Photo album",
-        "testid": "contentPickerSourcePhotoAlbumButton",
-        "ariaLabel": "Choose photos from your device",
-        "colorClass": "park",
-        "isNew": true,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M18.331 11.995a1.664 1.664 0 1 0 0-3.328 1.664 1.664 0 0 0 0 3.328M8.333 4A4.333 4.333 0 0 0 4 8.333v12a4.333 4.333 0 0 0 4.333 4.333h12a4.333 4.333 0 0 0 4.333-4.333v-12A4.333 4.333 0 0 0 20.333 4zM6 8.333A2.333 2.333 0 0 1 8.333 6h12a2.333 2.333 0 0 1 2.333 2.333v12c0 .308-.06.602-.168.872l-6.116-5.721a3 3 0 0 0-4.099 0l-6.115 5.721A2.3 2.3 0 0 1 6 20.334zm9.016 8.611 6.007 5.619a2.3 2.3 0 0 1-.689.103h-12q-.362-.001-.69-.104l6.006-5.619a1 1 0 0 1 1.366 0zM11.667 28a4.33 4.33 0 0 1-3.652-2h12.986a5 5 0 0 0 5-5V8.014a4.33 4.33 0 0 1 2 3.652v9.333a7 7 0 0 1-7 7h-9.333z\"></path></svg>"
-      }
-    ]
-  },
-  {
-    "id": "tangerine",
-    "color": "tangerine",
-    "tools": [
-      {
-        "id": "imagesearch",
-        "name": "Image search",
-        "testid": "contentPickerSourceImageSearchButton",
-        "ariaLabel": "Search for an image",
-        "colorClass": "tangerine",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M28 8.333A4.333 4.333 0 0 0 23.667 4H8.334a4.333 4.333 0 0 0-4.333 4.333v6.01a7.3 7.3 0 0 1 2-1.176V8.334a2.333 2.333 0 0 1 2.333-2.333h15.333A2.333 2.333 0 0 1 26 8.334v15.333c0 .278-.049.545-.138.793l-7.763-7.602-.171-.155a3 3 0 0 0-2.991-.507c.345.568.616 1.186.797 1.842a1 1 0 0 1 .965.25l7.741 7.582a2.3 2.3 0 0 1-.774.131h-6.367l.683.683c.371.371.591.835.66 1.317h5.024a4.333 4.333 0 0 0 4.333-4.333V8.335zm-4.661 3.336a3.003 3.003 0 1 0-6.006 0 3.003 3.003 0 0 0 6.006 0m-4.006 0a1.003 1.003 0 1 1 2.006 0 1.003 1.003 0 0 1-2.006 0m-6.066 12.184a6 6 0 1 0-1.527 1.301l3.886 3.886a.999.999 0 1 0 1.414-1.414l-3.774-3.774zm-4.6.147a4 4 0 1 1 0-8 4 4 0 0 1 0 8\"></path></svg>"
-      },
-      {
-        "id": "gifsearch",
-        "name": "GIF",
-        "testid": "contentPickerSourceGifSearchButton",
-        "ariaLabel": "Search for a GIF",
-        "colorClass": "tangerine",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 768 768\" height=\"24\" width=\"24\" version=\"1.1\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\">\n<g id=\"icomoon-ignore\">\n</g>\n<path d=\"M197.653 560c90.893 0 144.482-54.535 144.482-146.608v-10.388c0-13.456-8.263-21.955-21.248-21.955h-100.57c-11.804 0-20.303 7.555-20.303 18.649 0 11.098 8.499 18.649 20.303 18.649h79.324v6.141c0 57.13-41.551 96.32-101.988 96.32-69.408 0-112.376-53.116-112.376-138.816 0-84.282 42.259-134.803 112.376-134.803 42.967 0 76.019 20.775 93.489 60.201 5.43 12.512 11.804 17.707 22.192 17.707 11.803 0 19.357-7.791 19.357-19.359 0-5.194-0.47-10.624-3.305-17.942-18.413-47.689-69.407-79.796-131.733-79.796-95.378 0-156.051 67.756-156.051 174.23 0 108.361 60.91 177.769 156.051 177.769z\"></path>\n<path d=\"M422.752 557.639c12.985 0 21.248-8.499 21.248-21.956v-303.367c0-13.457-8.263-21.955-21.248-21.955-12.982 0-21.245 8.499-21.245 21.955v303.367c0 13.456 8.263 21.956 21.245 21.956z\"></path>\n<path d=\"M536.186 557.639c12.985 0 21.248-8.499 21.248-21.956v-128.902h134.332c11.801 0 20.067-7.552 20.067-18.887 0-11.331-8.266-18.887-20.067-18.887h-134.332v-117.097h147.552c12.041 0 20.304-7.791 20.304-19.123s-8.263-19.123-20.304-19.123h-168.8c-12.983 0-21.248 8.499-21.248 21.956v300.062c0 13.456 8.266 21.956 21.248 21.956z\"></path>\n</svg>"
-      },
-      {
-        "id": "videosearch",
-        "name": "YouTube",
-        "testid": "contentPickerSourceVideoSearchButton",
-        "ariaLabel": "Search on YouTube",
-        "colorClass": "tangerine",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M15.905 5.667c-4.235 0-8.17.302-10.415.771l-.014.004c-1.692.379-3.284 1.591-3.62 3.488l-.001.008c-.258 1.529-.521 3.523-.521 6.396 0 2.867.264 4.808.59 6.418.344 1.841 1.9 3.09 3.617 3.474l.025.007c2.343.462 6.167.768 10.402.768s8.061-.307 10.405-.768l.025-.007c1.692-.379 3.284-1.591 3.62-3.488l.003-.014c.254-1.561.582-3.552.647-6.43v-.022c0-2.879-.329-4.885-.651-6.474-.341-1.845-1.899-3.097-3.618-3.482a1 1 0 0 0-.079-.014c-2.287-.321-6.177-.634-10.413-.634zm0 2c4.107 0 7.913.308 10.073.608 1.062.244 1.905.986 2.072 1.885l.003.017c.31 1.531.612 3.351.613 6.079-.062 2.737-.365 4.573-.618 6.134-.173.972-.986 1.632-2.078 1.88-2.099.412-5.874.729-10.001.729s-7.902-.319-10-.731c-1.066-.242-1.913-.986-2.079-1.888l-.004-.017c-.307-1.514-.551-3.279-.551-6.031 0-2.748.244-4.585.491-6.055.172-.975.987-1.636 2.082-1.884 1.943-.405 5.867-.728 9.999-.728zm-2.264 3.015c-1.195.039-2.307 1.001-2.307 2.309v6.02c0 1.743 1.978 2.873 3.492 2.018v-.001l5.327-3.009c1.525-.862 1.525-3.175 0-4.037l-5.327-3.009a2.25 2.25 0 0 0-1.185-.29zm.007 1.972q.091.004.193.06l5.327 3.01c.271.153.271.401 0 .553l-5.327 3.009c-.268.151-.508.01-.508-.276v-6.02c0-.143.06-.25.154-.302a.3.3 0 0 1 .161-.035z\"></path></svg>"
-      },
-      {
-        "id": "audiosearch",
-        "name": "Spotify",
-        "testid": "contentPickerSourceAudioSearchButton",
-        "ariaLabel": "Search on Spotify",
-        "colorClass": "tangerine",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M16 2.667C8.648 2.667 2.667 8.648 2.667 16S8.648 29.333 16 29.333 29.333 23.352 29.333 16 23.352 2.667 16 2.667m0 2c6.271 0 11.333 5.062 11.333 11.333S22.271 27.333 16 27.333 4.667 22.271 4.667 16 9.729 4.667 16 4.667m-1.931 5.971q-.714.01-1.426.068a20.4 20.4 0 0 0-3.755.667 1 1 0 0 0-.629.464 1 1 0 0 0-.103.775 1 1 0 0 0 .486.613 1 1 0 0 0 .778.076 18.47 18.47 0 0 1 13.422 1.417 1.003 1.003 0 0 0 1.364-.417 1 1 0 0 0-.128-1.115 1 1 0 0 0-.311-.243 20.4 20.4 0 0 0-9.697-2.305zm.137 4.035q-.584.004-1.167.048a17 17 0 0 0-3.074.514 1.01 1.01 0 0 0-.633.457 1.005 1.005 0 0 0 .064 1.129.99.99 0 0 0 .68.382c.133.015.268.003.397-.035a15.18 15.18 0 0 1 10.755 1.161 1 1 0 0 0 .771.074 1 1 0 0 0 .593-.499 1 1 0 0 0-.139-1.116 1 1 0 0 0-.315-.24 17.1 17.1 0 0 0-7.934-1.878zm.159 4.005a14 14 0 0 0-3.245.375 1 1 0 0 0-.782.814 1 1 0 0 0 .846 1.156c.132.019.267.01.396-.024a11.9 11.9 0 0 1 7.969.888q.179.087.377.101c.198.014.263-.009.387-.052a1.01 1.01 0 0 0 .575-.506 1 1 0 0 0 .048-.764 1.01 1.01 0 0 0-.506-.575 13.8 13.8 0 0 0-6.068-1.413z\"></path></svg>"
-      },
-      {
-        "id": "websearch",
-        "name": "Web search",
-        "testid": "contentPickerSourceWebSearchButton",
-        "ariaLabel": "Search on the web",
-        "colorClass": "tangerine",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M4.588 13.274a6.567 6.567 0 0 0 8.31 10.095l5.675 5.675a1.03 1.03 0 0 0 1.558-1.342l-.1-.116-5.623-5.625a6.569 6.569 0 0 0-9.82-8.687M16.034 2.665c-6.341 0-11.648 4.425-13.001 10.356q.282-.359.612-.689a7.9 7.9 0 0 1 2.367-1.631 11.36 11.36 0 0 1 5.861-5.248l-.142.232c-.717 1.191-1.295 2.682-1.7 4.372a8 8 0 0 1 1.954.454c.842-3.503 2.431-5.846 4.049-5.846l.154.007c1.687.154 3.317 2.824 4.074 6.661l-6.663-.001a7.9 7.9 0 0 1 2.067 1.999l4.897.002c.091.854.14 1.747.14 2.667 0 1.413-.115 2.76-.32 4h-3.527a8 8 0 0 1-.399 1.121l-.172.362-.163.306.212.209h3.619c-.269.998-.601 1.89-.975 2.646l1.474 1.477c.656-1.144 1.189-2.545 1.572-4.122l3.63-.001a11.4 11.4 0 0 1-4.978 4.345l.3.299.166.187c.294.394.46.832.504 1.27 4.561-2.118 7.725-6.74 7.725-12.101 0-7.365-5.971-13.335-13.335-13.335zm-3.616 12.067a4.505 4.505 0 1 1-6.372 6.372 4.505 4.505 0 1 1 6.372-6.372m10.159-1.399 4.477-.001.01.04c.2.843.306 1.723.306 2.627 0 1.408-.257 2.756-.726 4L22.413 20a27 27 0 0 0 .291-4.001c0-.912-.043-1.804-.127-2.667zm-2.384-7.881.031.012a11.37 11.37 0 0 1 6.144 5.869l-4.064-.001c-.418-2.337-1.147-4.371-2.11-5.88z\"></path></svg>"
-      },
-      {
-        "id": "locationsearch",
-        "name": "Location",
-        "testid": "contentPickerSourceLocationSearchButton",
-        "ariaLabel": "Add a location",
-        "colorClass": "tangerine",
-        "isNew": false,
-        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M16 2.667c-5.143 0-9.333 4.19-9.333 9.333 0 2.309.848 4.429 2.24 6.057v.001h.001s3.859 4.519 5.292 5.887c.999.953 2.6.953 3.6 0 1.62-1.545 5.292-5.885 5.294-5.888l.001-.003a9.3 9.3 0 0 0 2.238-6.055c0-5.143-4.19-9.333-9.333-9.333zm0 2A7.32 7.32 0 0 1 23.333 12a7.3 7.3 0 0 1-1.76 4.758v.001h-.001s-3.817 4.465-5.152 5.738a.587.587 0 0 1-.84 0c-1.103-1.052-5.151-5.736-5.154-5.739l-.001-.003A7.28 7.28 0 0 1 8.667 12 7.32 7.32 0 0 1 16 4.667M16 8c-1.25 0-2.314.505-2.997 1.273S12 11.027 12 12s.319 1.958 1.003 2.727S14.75 16 16 16s2.314-.505 2.997-1.273S20 12.973 20 12s-.319-1.958-1.003-2.727S17.25 8 16 8m0 2c.75 0 1.186.245 1.503.602S18 11.473 18 12s-.181 1.042-.497 1.398c-.317.356-.753.602-1.503.602s-1.186-.245-1.503-.602C14.18 13.042 14 12.527 14 12s.181-1.042.497-1.398C14.814 10.246 15.25 10 16 10m-7.486 9.628c-3.03.875-5.181 2.341-5.181 4.372 0 3.501 6.372 5.333 12.667 5.333S28.667 27.501 28.667 24c0-2.031-2.15-3.495-5.178-4.371-.385.437-.913 1.034-1.493 1.681 2.951.694 4.672 1.817 4.672 2.69 0 1.359-4.155 3.333-10.667 3.333S5.334 25.359 5.334 24c0-.873 1.724-1.999 4.68-2.693-.578-.643-1.109-1.24-1.499-1.68z\"></path></svg>"
-      }
-    ]
-  }
-];
-
-// Flattened tools list for lookup compatibility
-const ALL_TOOLS = TOOL_GROUPS.flatMap(g => g.tools);
-
-class PadlesShelfApp {
+export class PadlesShelfApp {
   constructor() {
-    this.storageKey = 'padles_board_exact_v1';
+    this.currentBoardId = 'board-default-physics';
     this.sectionsTrack = document.getElementById('sectionsTrack');
     this.postModal = document.getElementById('composerCardWrapper');
     this.composerCardWrapper = this.postModal;
@@ -393,6 +194,7 @@ class PadlesShelfApp {
 
     // Section Context Menu (Blueprint Section 2.2)
     this.sectionContextMenu = document.getElementById('sectionContextMenu');
+    this.boardContextMenu = document.getElementById('boardContextMenu');
     this.activeSectionContextId = null;
 
     // Schedule Post Modal (Blueprint Section 5.2)
@@ -597,6 +399,7 @@ class PadlesShelfApp {
     this.initPaletteSwatches();
     this.initSectionContextMenu();
     this.initCardContextMenu();
+    this.initBoardContextMenu();
     this.initEmojiPicker();
     this.initCardDetailModal();
     this.initScheduleModal();
@@ -619,252 +422,52 @@ class PadlesShelfApp {
     this.applyLoadedSettings();
     this.initMoreDrawer();
     this.attachEventListeners();
-    this.resolveStoredAttachments();
-    this.syncOfflineMediaToR2();
-    window.addEventListener('online', () => this.syncOfflineMediaToR2());
 
-    if (this.backend && this.backend.isConnected) {
-      this.syncFromCloud();
+    const isBoardVisible = this.boardContainer && this.boardContainer.style.display !== 'none';
+    if (isBoardVisible) {
+      if (this.backend && this.backend.isConnected) {
+        this.syncFromCloud();
+      } else {
+        this.showToast('Supabase backend not connected.');
+      }
     }
   }
 
   getR2AuthContext() {
     const user = this.backend?.currentUser || null;
     return {
-      userId: user?.id || 'guest',
+      userId: user && !user.isGuest ? user.id : null,
       authToken: this.backend?.getAccessToken ? this.backend.getAccessToken() : (user?.session?.access_token || ''),
       boardId: this.currentBoardId || this.backend?.activeBoardId || 'board-default-physics'
     };
   }
 
-  async syncOfflineMediaToR2() {
-    if (!window.padlesR2 || !window.padlesR2.isConfigured) return;
-    try {
-      const syncedCount = await window.padlesR2.syncPendingBlobs(() => this.getR2AuthContext());
-      if (syncedCount > 0) {
-        console.log(`[PadlesR2] Successfully synced ${syncedCount} offline attachments to Cloudflare R2.`);
-      }
-    } catch (e) {
-      console.warn('[PadlesR2] syncOfflineMediaToR2 error:', e);
-    }
+  getDraftStorageKey(boardId = this.currentBoardId) {
+    return `padles_drafts_${boardId || 'default'}`;
   }
 
-  async resolveStoredAttachments() {
-    if (!window.padlesMediaDB) return;
-
-    // Resolve offline attachments on cards
-    (this.state.sections || []).forEach(sec => {
-      (sec.cards || []).forEach(async card => {
-        if (card.attachment && card.attachment.storageId && (!card.attachment.url || card.attachment.url.startsWith('blob:'))) {
-          const freshUrl = await window.padlesMediaDB.resolveUrl(card.attachment.storageId);
-          if (freshUrl) {
-            card.attachment.url = freshUrl;
-            if (card.attachment.thumbnailUrl && card.attachment.thumbnailUrl.startsWith('blob:')) {
-              card.attachment.thumbnailUrl = freshUrl;
-            }
-            this.renderBoard();
-          }
-        }
-      });
-    });
-
-    // Resolve on drafts
-    (this.state.drafts || []).forEach(async draft => {
-      if (draft.attachment && draft.attachment.storageId && (!draft.attachment.url || draft.attachment.url.startsWith('blob:'))) {
-        const freshUrl = await window.padlesMediaDB.resolveUrl(draft.attachment.storageId);
-        if (freshUrl) {
-          draft.attachment.url = freshUrl;
-          if (draft.id === this.activeDraftId) {
-            this.composerState.attachment = draft.attachment;
-            this.updateAttachmentPreviewUI();
-          }
-        }
-      }
-    });
+  loadSavedDrafts(boardId = this.currentBoardId) {
+    try {
+      const raw = sessionStorage.getItem(this.getDraftStorageKey(boardId));
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {
+      return [];
+    }
   }
 
   loadState() {
-    let state = null;
-    try {
-      const saved = localStorage.getItem(this.storageKey);
-      if (saved) {
-        state = JSON.parse(saved);
-      }
-    } catch (e) {
-      console.warn('Failed to load board state:', e);
-    }
+    const state = {
+      author: '',
+      title: 'Untitled Board',
+      sections: [],
+      drafts: [],
+      customFields: []
+    };
 
-    if (!state) {
-      state = {
-        author: 'Salman Madani',
-        title: 'Physics Audio Reflections: I see, I think, I wonder',
-        sections: [
-        {
-                "id": "section-395446119",
-                "title": "Instructions",
-                "cards": [
-                        {
-                                "id": "surface-post-subject-c4085710932",
-                                "pinned": false,
-                                "subject": "Student Instructions",
-                                "title": "Student Instructions",
-                                "body": "<p>Watch the video or look at the image.</p><p><br></p><p>Record yourself or you and your partner talking about what you See, Think, and Wonder: </p><ul><li><p><strong>I see: </strong>Describe what you see</p></li><li><p><strong>I think: </strong>Explain what you think is happening. If possible, connect to concepts that we have learned about in class.</p></li><li><p><strong>I wonder: </strong>What questions do you have about what you see?</p></li><li><p>Watch the video or look at the image.</p><p><br></p><p>Record yourself or you and your partner talking about what you See, Think, and Wonder: </p><ul><li><p><strong>I see: </strong>Describe what you see</p></li><li><p><strong>I think: </strong>Explain what you think is happening. If possible, connect to concepts that we have learned about in class.</p></li><li><p><strong>I wonder: </strong>What questions do you have about what you see?Watch the video or look at the image.</p><p><br></p><p>Record yourself or you and your partner talking about what you See, Think, and Wonder: </p><ul><li><p><strong>I see: </strong>Describe what you see</p></li><li><p><strong>I think: </strong>Explain what you think is happening. If possible, connect to concepts that we have learned about in class.</p></li><li><p><strong>I wonder: </strong>What questions do you have about what you see?Watch the video or look at the image.</p><p><br></p><p>Record yourself or you and your partner talking about what you See, Think, and Wonder: </p><ul><li><p><strong>I see: </strong>Describe what you see</p></li><li><p><strong>I think: </strong>Explain what you think is happening. If possible, connect to concepts that we have learned about in class.</p></li><li><p><strong>I wonder: </strong>What questions do you have about what you see?Watch the video or look at the image.</p><p><br></p><p>Record yourself or you and your partner talking about what you See, Think, and Wonder: </p><ul><li><p><strong>I see: </strong>Describe what you see</p></li><li><p><strong>I think: </strong>Explain what you think is happening. If possible, connect to concepts that we have learned about in class.</p></li><li><p><strong>I wonder: </strong>What questions do you have about what you see?Watch the video or look at the image.</p><p><br></p><p>Record yourself or you and your partner talking about what you See, Think, and Wonder: </p><ul><li><p><strong>I see: </strong>Describe what you see</p></li><li><p><strong>I think: </strong>Explain what you think is happening. If possible, connect to concepts that we have learned about in class.</p></li><li><p><strong>I wonder: </strong>What questions do you have about what you see?</p></li></ul></li></ul></li></ul></li></ul></li></ul></li></ul><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p>Watch the video or look at the image.</p><p><br></p><p>Record yourself or you and your partner talking about what you See, Think, and Wonder: </p><ul><li><p><strong>I see: </strong>Describe what you see</p></li><li><p><strong>I think: </strong>Explain what you think is happening. If possible, connect to concepts that we have learned about in class.</p></li><li><p><strong>I wonder: </strong>What questions do you have about what you see?</p></li></ul>",
-                                "color": "blue",
-                                "attachment": null,
-                                "reactions": 0,
-                                "hasReacted": false,
-                                "customFieldValues": {}
-                        },
-                        {
-                                "id": "surface-post-subject-c4093588220",
-                                "pinned": false,
-                                "subject": "sd",
-                                "title": "sd",
-                                "body": "",
-                                "color": "default",
-                                "attachment": null,
-                                "reactions": 0,
-                                "hasReacted": false,
-                                "customFieldValues": {}
-                        }
-                ]
-        },
-        {
-                "id": "section-395446117",
-                "title": "Balloon Cars",
-                "cards": [
-                        {
-                                "id": "wish-4085710930",
-                                "pinned": true,
-                                "subject": "",
-                                "title": "",
-                                "body": "",
-                                "color": "blue",
-                                "attachment": {
-                                        "thumbnailUrl": "https://v1.padlet.pics/1/image.webp?t=ar_1.3333333333333333%2Cc_lfill%2Cdpr_1%2Ce_trim%2Cg_auto%2Cw_240&url=https%3A%2F%2Fpadlet-artifacts.storage.googleapis.com%2F50a8c8a452dce013523c4b39bbff35c11e701888%2F36fbb66b68e499a179acc8dda4bf30fc-h-6eadd3623412573bd65fb0421c008910.jpg",
-                                        "caption": "balloon car making",
-                                        "provider": "YouTube",
-                                        "category": "YouTube"
-                                },
-                                "reactions": 0,
-                                "hasReacted": false,
-                                "customFieldValues": {}
-                        },
-                        {
-                                "id": "wish-4085710931",
-                                "pinned": true,
-                                "subject": "",
-                                "title": "",
-                                "body": "",
-                                "color": "blue",
-                                "attachment": {
-                                        "thumbnailUrl": "https://v1.padlet.pics/1/image.webp?t=ar_1.3333333333333333%2Cc_lfill%2Cdpr_1%2Ce_trim%2Cg_auto%2Cw_240&url=https%3A%2F%2Fpadlet-artifacts.storage.googleapis.com%2F523e034bb6995f36504d9755f945d1d9ae81d269%2Ff077ecdd468c21922402c4922b8de6e2-h-3f78d5625cb4750592bd47158ebbf09e.jpg",
-                                        "caption": "Balloon car: Newton’s third law",
-                                        "provider": "YouTube",
-                                        "category": "YouTube"
-                                },
-                                "reactions": 0,
-                                "hasReacted": false,
-                                "customFieldValues": {}
-                        },
-                        {
-                                "id": "surface-post-body-c4093947677",
-                                "pinned": false,
-                                "subject": "",
-                                "title": "",
-                                "body": "<p>asd</p>",
-                                "color": "default",
-                                "attachment": null,
-                                "reactions": 0,
-                                "hasReacted": false,
-                                "customFieldValues": {}
-                        }
-                ]
-        },
-        {
-                "id": "section-395446120",
-                "title": "Newton's First Law",
-                "cards": [
-                        {
-                                "id": "wish-4085710929",
-                                "pinned": true,
-                                "subject": "",
-                                "title": "",
-                                "body": "",
-                                "color": "blue",
-                                "attachment": {
-                                        "thumbnailUrl": "https://v1.padlet.pics/1/image.webp?t=ar_1.3333333333333333%2Cc_lfill%2Cdpr_1%2Ce_trim%2Cg_auto%2Cw_240&url=https%3A%2F%2Fpadlet-artifacts.storage.googleapis.com%2F452a86f942f6d7288eb3d37de942f70a61267e26%2Fc9ddbbc6aa2870fbbd586558643951db-h-72c024387febcc80e85323797288811e.jpg",
-                                        "caption": "Newtons First Law Of Motion : Egg Drop",
-                                        "provider": "YouTube",
-                                        "category": "YouTube"
-                                },
-                                "reactions": 0,
-                                "hasReacted": false,
-                                "customFieldValues": {}
-                        }
-                ]
-        },
-        {
-                "id": "section-395446118",
-                "title": "BIPOC Scientists",
-                "cards": [
-                        {
-                                "id": "wish-4085710927",
-                                "pinned": true,
-                                "subject": "",
-                                "title": "",
-                                "body": "",
-                                "color": "blue",
-                                "attachment": {
-                                        "thumbnailUrl": "https://v1.padlet.pics/1/image.webp?t=ar_1.8703241895261846%2Cc_lfill%2Cdpr_1%2Cg_auto%2Cw_240&url=https%3A%2F%2Fpadlet-artifacts.storage.googleapis.com%2F82782ec566665fe6b49709a0beb62ca368fc9c2d%2Fa40a39f56f16f6666c7728af7c6ee2bd-h-c365868814cf236ba4dadd17a1b721e2.png",
-                                        "caption": "Classroom Resources - I Am A Scientist",
-                                        "provider": "iamascientist.info",
-                                        "category": "iamascientist.info"
-                                },
-                                "reactions": 0,
-                                "hasReacted": false,
-                                "customFieldValues": {}
-                        }
-                ]
-        },
-        {
-                "id": "section-395446173",
-                "title": "Section 5",
-                "cards": [
-                        {
-                                "id": "surface-post-subject-c4093588317",
-                                "pinned": false,
-                                "subject": "sd",
-                                "title": "sd",
-                                "body": "",
-                                "color": "default",
-                                "attachment": null,
-                                "reactions": 0,
-                                "hasReacted": false,
-                                "customFieldValues": {}
-                        },
-                        {
-                                "id": "surface-post-body-c_new47",
-                                "pinned": false,
-                                "subject": "",
-                                "title": "",
-                                "body": "<p>This is a test post for editing. - updated</p>",
-                                "color": "default",
-                                "attachment": null,
-                                "reactions": 0,
-                                "hasReacted": false,
-                                "customFieldValues": {}
-                        }
-                ]
-        }
-],
-        drafts: [],
-        customFields: []
-      };
-    }
-
-    if (!state.drafts) {
-      state.drafts = [];
+    if (!state.drafts || state.drafts.length === 0) {
+      state.drafts = this.loadSavedDrafts(this.currentBoardId);
     }
 
     if (!state.customFields) {
@@ -873,7 +476,7 @@ class PadlesShelfApp {
 
     if (!state.settings) {
       state.settings = {
-        title: state.title || 'Physics Audio Reflections: I see, I think, I wonder',
+        title: state.title || 'Untitled Board',
         description: state.description || '',
         icon: state.icon || '',
         wallpaper: state.wallpaperTheme || 'aurora',
@@ -897,10 +500,28 @@ class PadlesShelfApp {
 
   saveState() {
     try {
-      localStorage.setItem(this.storageKey, JSON.stringify(this.state));
+      const lightweightDrafts = (this.state?.drafts || []).map(d => ({
+        id: d.id,
+        draftNumber: d.draftNumber,
+        sectionId: d.sectionId,
+        subject: d.subject || '',
+        title: d.title || '',
+        body: d.body || '',
+        color: d.color || 'white'
+      }));
+      sessionStorage.setItem(this.getDraftStorageKey(), JSON.stringify(lightweightDrafts));
     } catch (e) {
-      console.error('Failed to save state:', e);
+      console.warn('Failed to save drafts to sessionStorage:', e);
     }
+  }
+
+  requireAuth(actionLabel = 'perform this action') {
+    if (!this.isUserLoggedIn()) {
+      this.showToast(`Sign in to ${actionLabel}`);
+      this.openAuthModal('login');
+      return false;
+    }
+    return true;
   }
 
   isUserLoggedIn() {
@@ -912,21 +533,23 @@ class PadlesShelfApp {
         const parsed = JSON.parse(stored);
         if (parsed && parsed.id && !parsed.isGuest) return true;
       }
-    } catch (_) {}
+    } catch (_) { }
     return false;
   }
 
   isBoardOwner() {
     if (!this.isUserLoggedIn()) return false;
+    if (this.backend?.isAdmin?.()) return true;
     const user = this.backend?.currentUser || JSON.parse(localStorage.getItem('padles_auth_user') || '{}');
     const boardAuthorId = this.state.board?.author_id || this.state.author_id;
-    if (boardAuthorId && boardAuthorId === user.id) return true;
-    if ((!this.backend || !this.backend.isConnected) && !boardAuthorId) return true;
+    if (!boardAuthorId) return true;
+    if (boardAuthorId === user.id) return true;
     return false;
   }
 
   canEditCard(card) {
     if (!this.isUserLoggedIn()) return false;
+    if (this.backend?.isAdmin?.()) return true;
     if (this.isBoardOwner()) return true;
     const user = this.backend?.currentUser || JSON.parse(localStorage.getItem('padles_auth_user') || '{}');
     if (card?.authorId && card.authorId === user.id) return true;
@@ -940,7 +563,9 @@ class PadlesShelfApp {
     const author = this.state.boardAuthor || this.state.author || this.state.board?.author;
     if (this.boardTitle && title) {
       this.boardTitle.textContent = title;
-      document.title = `${title} — Padles`;
+      if (this.boardContainer && this.boardContainer.style.display !== 'none') {
+        document.title = `${title} — Padles`;
+      }
     }
     const authorEl = document.getElementById('boardAuthor');
     if (authorEl && author) {
@@ -1010,8 +635,25 @@ class PadlesShelfApp {
 
       sectionCol.appendChild(headerBox);
       sectionCol.appendChild(cardsStack);
+      sectionCol.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('.padlet-card')) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.openSectionContextMenu(section.id, headerBox, e);
+      });
       this.sectionsTrack.appendChild(sectionCol);
     });
+  }
+
+  updateCardElement(cardId) {
+    const existingEl = document.getElementById(cardId);
+    const found = this.findCardAndSection ? this.findCardAndSection(cardId) : null;
+    if (!existingEl || !found || !found.card || !found.section) {
+      this.renderBoard();
+      return;
+    }
+    const newEl = this.renderCardElement(found.card, found.section.id);
+    existingEl.replaceWith(newEl);
   }
 
   renderCardElement(card, sectionId) {
@@ -1104,6 +746,7 @@ class PadlesShelfApp {
           </div>
         `;
       } else if (att.thumbnailUrl || att.url) {
+        const mediaMeta = classifyMedia(att);
         const thumb = att.thumbnailUrl || att.url;
         if (att.category === 'iamascientist.info' || card.type === 'link') {
           attachmentHtml = `
@@ -1112,7 +755,19 @@ class PadlesShelfApp {
               <div class="youtube-badge">${this.escapeHtml(att.category || 'link')}</div>
             </div>
           `;
-        } else if (att.type === 'video' || att.provider === 'YouTube' || att.category === 'Video Recording' || att.category === 'Screen Recording') {
+        } else if (['pdf', 'office', 'text', 'archive', 'file'].includes(mediaMeta.kind)) {
+          const fileName = att.title || att.caption || 'Document';
+          const sizeLabel = formatFileSize(att.size);
+          attachmentHtml = `
+            <div class="media-attachment-file-card">
+              <div class="file-badge-pill" style="background: ${mediaMeta.badgeColor};">${this.escapeHtml(mediaMeta.label)}</div>
+              <div class="file-card-meta">
+                <div class="file-card-name" title="${this.escapeHtml(fileName)}">${this.escapeHtml(fileName)}</div>
+                ${sizeLabel ? `<div class="file-card-size">${this.escapeHtml(sizeLabel)}</div>` : ''}
+              </div>
+            </div>
+          `;
+        } else if (mediaMeta.kind === 'video' || att.provider === 'YouTube' || att.category === 'Video Recording' || att.category === 'Screen Recording') {
           attachmentHtml = `
             <div class="media-attachment-video">
               <img src="${this.escapeHtml(thumb)}" class="video-thumb" alt="${this.escapeHtml(att.caption || '')}" />
@@ -1284,7 +939,7 @@ class PadlesShelfApp {
     });
 
     // Clicking attachment preview opens expanded theater view
-    const mediaAttachment = el.querySelector('.media-attachment-image, .media-attachment-video, .media-attachment-link');
+    const mediaAttachment = el.querySelector('.media-attachment-image, .media-attachment-video, .media-attachment-link, .media-attachment-file-card');
     if (mediaAttachment) {
       mediaAttachment.style.cursor = 'pointer';
       mediaAttachment.addEventListener('click', (e) => {
@@ -1352,6 +1007,7 @@ class PadlesShelfApp {
      ======================================================================== */
 
   openComposer(targetSectionId = null) {
+    if (!this.requireAuth('create a post')) return;
     this.createNewDraft(targetSectionId);
   }
 
@@ -1783,6 +1439,7 @@ class PadlesShelfApp {
   }
 
   publishActiveDraft() {
+    if (!this.requireAuth('publish a post')) return;
     if (this.editingCardId) {
       this.saveEditedCard();
       return;
@@ -1904,9 +1561,9 @@ class PadlesShelfApp {
   }
 
   updatePublishButtonState() {
-    const hasContent = this.titleInput.value.trim().length > 0 || 
-                       this.bodyInput.value.trim().length > 0 || 
-                       this.composerState.attachment !== null;
+    const hasContent = this.titleInput.value.trim().length > 0 ||
+      this.bodyInput.value.trim().length > 0 ||
+      this.composerState.attachment !== null;
 
     this.publishBtn.disabled = !hasContent;
     this.publishBtn.classList.toggle('is-active', hasContent);
@@ -2062,6 +1719,7 @@ class PadlesShelfApp {
     if (this.sectionSelectPopover) this.sectionSelectPopover.hidden = true;
     if (this.colorPaletteDropdown) this.colorPaletteDropdown.hidden = true;
     if (this.sectionContextMenu) this.sectionContextMenu.hidden = true;
+    if (this.boardContextMenu) this.boardContextMenu.hidden = true;
     if (this.cardContextMenu) this.cardContextMenu.hidden = true;
     this.closeEmojiPicker();
   }
@@ -2283,110 +1941,110 @@ class PadlesShelfApp {
         id: 'people',
         name: 'Smileys & People',
         emojis: [
-          '😀','😃','😄','😁','😆','😅','😂','🤣','😊','😇','🙂','🙃','😉','😌','😍','🥰',
-          '😘','😗','😙','😚','😋','😛','😝','😜','🤪','🤨','🧐','🤓','😎','🥸','🤩','🥳',
-          '😏','😒','😞','😔','😟','😕','🙁','☹️','😣','😖','😫','😩','🥺','😢','😭','😤',
-          '😠','😡','🤬','🤯','😳','🥵','🥶','😱','😨','😰','😥','😓','🤗','🤔','🫣','🤭',
-          '🫢','🫡','🤫','🫠','🤥','😶','🫥','😐','🫤','😑','🫨','😬','🙄','😯','😦','😧',
-          '😮','😲','🥱','😴','🤤','😪','😵','😵‍💫','🤐','🥴','🤢','🤮','🤧','😷','🤒','🤕',
-          '🤑','🤠','😈','👿','👹','👺','🤡','💩','👻','💀','☠️','👽','👾','🤖','🎃','😺',
-          '😸','😹','😻','😼','😽','🙀','😿','😾','👋','🤚','🖐️','✋','🖖','👌','🤌','🤏',
-          '✌️','🤞','🫰','🤟','🤘','🤙','👈','👉','👆','🖕','👇','☝️','🫵','👍','👎','✊',
-          '👊','🤛','🤜','👏','🙌','🫶','👐','🤲','🤝','🙏'
+          '😀', '😃', '😄', '😁', '😆', '😅', '😂', '🤣', '😊', '😇', '🙂', '🙃', '😉', '😌', '😍', '🥰',
+          '😘', '😗', '😙', '😚', '😋', '😛', '😝', '😜', '🤪', '🤨', '🧐', '🤓', '😎', '🥸', '🤩', '🥳',
+          '😏', '😒', '😞', '😔', '😟', '😕', '🙁', '☹️', '😣', '😖', '😫', '😩', '🥺', '😢', '😭', '😤',
+          '😠', '😡', '🤬', '🤯', '😳', '🥵', '🥶', '😱', '😨', '😰', '😥', '😓', '🤗', '🤔', '🫣', '🤭',
+          '🫢', '🫡', '🤫', '🫠', '🤥', '😶', '🫥', '😐', '🫤', '😑', '🫨', '😬', '🙄', '😯', '😦', '😧',
+          '😮', '😲', '🥱', '😴', '🤤', '😪', '😵', '😵‍💫', '🤐', '🥴', '🤢', '🤮', '🤧', '😷', '🤒', '🤕',
+          '🤑', '🤠', '😈', '👿', '👹', '👺', '🤡', '💩', '👻', '💀', '☠️', '👽', '👾', '🤖', '🎃', '😺',
+          '😸', '😹', '😻', '😼', '😽', '🙀', '😿', '😾', '👋', '🤚', '🖐️', '✋', '🖖', '👌', '🤌', '🤏',
+          '✌️', '🤞', '🫰', '🤟', '🤘', '🤙', '👈', '👉', '👆', '🖕', '👇', '☝️', '🫵', '👍', '👎', '✊',
+          '👊', '🤛', '🤜', '👏', '🙌', '🫶', '👐', '🤲', '🤝', '🙏'
         ]
       },
       {
         id: 'nature',
         name: 'Animals & Nature',
         emojis: [
-          '🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐽','🐸','🐵',
-          '🙈','🙉','🙊','🐒','🐔','🐧','🐦','🐤','🐣','🐥','🦆','🦅','🦉','🦇','🐺','🐗',
-          '🐴','🦄','🐝','🪱','🐛','🦋','🐌','🐞','🐜','🪰','🪲','🪳','🦟','🦗','🕷️','🕸️',
-          '🦂','🐢','🐍','🦎','🦖','🦕','🐙','🦑','🦐','🦞','🦀','🐡','🐠','🐟','🐬','🐳',
-          '🐋','🦈','🦭','🐊','🐅','🐆','🦓','🦍','🦧','🐘','🦛','🦏','🐪','🐫','🦒','🦘',
-          '🌲','🌳','🌴','🌱','🌿','☘️','🍀','🪴','🎋','🍃','🍂','🍁','🍄','🌾','💐','🌷',
-          '🌹','🥀','🌺','🌸','🌼','🌻','🌞','🌝','⭐','🌟','✨','⚡','💥','🔥','🌈','☀️',
-          '🌤️','⛅','☁️','🌧️','⛈️','🌩️','🌨️','❄️','⛄','💨','💧','🫧','🌊'
+          '🐶', '🐱', '🐭', '🐹', '🐰', '🦊', '🐻', '🐼', '🐨', '🐯', '🦁', '🐮', '🐷', '🐽', '🐸', '🐵',
+          '🙈', '🙉', '🙊', '🐒', '🐔', '🐧', '🐦', '🐤', '🐣', '🐥', '🦆', '🦅', '🦉', '🦇', '🐺', '🐗',
+          '🐴', '🦄', '🐝', '🪱', '🐛', '🦋', '🐌', '🐞', '🐜', '🪰', '🪲', '🪳', '🦟', '🦗', '🕷️', '🕸️',
+          '🦂', '🐢', '🐍', '🦎', '🦖', '🦕', '🐙', '🦑', '🦐', '🦞', '🦀', '🐡', '🐠', '🐟', '🐬', '🐳',
+          '🐋', '🦈', '🦭', '🐊', '🐅', '🐆', '🦓', '🦍', '🦧', '🐘', '🦛', '🦏', '🐪', '🐫', '🦒', '🦘',
+          '🌲', '🌳', '🌴', '🌱', '🌿', '☘️', '🍀', '🪴', '🎋', '🍃', '🍂', '🍁', '🍄', '🌾', '💐', '🌷',
+          '🌹', '🥀', '🌺', '🌸', '🌼', '🌻', '🌞', '🌝', '⭐', '🌟', '✨', '⚡', '💥', '🔥', '🌈', '☀️',
+          '🌤️', '⛅', '☁️', '🌧️', '⛈️', '🌩️', '🌨️', '❄️', '⛄', '💨', '💧', '🫧', '🌊'
         ]
       },
       {
         id: 'food',
         name: 'Food & Drinks',
         emojis: [
-          '🍏','🍎','🍐','🍊','🍋','🍌','🍉','🍇','🍓','🫐','🍈','🍒','🍑','🥭','🍍','🥥',
-          '🥝','🍅','🍆','🥑','🥦','🥬','🥒','🌶️','🌽','🥕','🫒','🧄','🧅','🥔','🍠','🥐',
-          '🥯','🍞','🥖','🥨','🧀','🥚','🍳','🧈','🥞','🧇','🥓','🥩','🍗','🍖','🌭','🍔',
-          '🍟','🍕','🥪','🥙','🌮','🌯','🥗','🥘','🥫','🍝','🍜','🍲','🍛','🍣','🍱','🥟',
-          '🍤','🍙','🍚','🍘','🍥','🍢','🍡','🍧','🍨','🍦','🥧','🧁','🍰','🎂','🍮','🍭',
-          '🍬','🍫','🍿','🍩','🍪','🌰','🥜','🍯','🥛','☕','🍵','🧃','🥤','🧋','🍺','🍻',
-          '🥂','🍷','🍸','🍹','🍾','🧊'
+          '🍏', '🍎', '🍐', '🍊', '🍋', '🍌', '🍉', '🍇', '🍓', '🫐', '🍈', '🍒', '🍑', '🥭', '🍍', '🥥',
+          '🥝', '🍅', '🍆', '🥑', '🥦', '🥬', '🥒', '🌶️', '🌽', '🥕', '🫒', '🧄', '🧅', '🥔', '🍠', '🥐',
+          '🥯', '🍞', '🥖', '🥨', '🧀', '🥚', '🍳', '🧈', '🥞', '🧇', '🥓', '🥩', '🍗', '🍖', '🌭', '🍔',
+          '🍟', '🍕', '🥪', '🥙', '🌮', '🌯', '🥗', '🥘', '🥫', '🍝', '🍜', '🍲', '🍛', '🍣', '🍱', '🥟',
+          '🍤', '🍙', '🍚', '🍘', '🍥', '🍢', '🍡', '🍧', '🍨', '🍦', '🥧', '🧁', '🍰', '🎂', '🍮', '🍭',
+          '🍬', '🍫', '🍿', '🍩', '🍪', '🌰', '🥜', '🍯', '🥛', '☕', '🍵', '🧃', '🥤', '🧋', '🍺', '🍻',
+          '🥂', '🍷', '🍸', '🍹', '🍾', '🧊'
         ]
       },
       {
         id: 'activity',
         name: 'Activities',
         emojis: [
-          '⚽','🏀','🏈','⚾','🥎','🎾','🏐','🏉','🎱','🏓','🏸','🏒','🏏','🥅','⛳','🪁',
-          '🏹','🎣','🤿','🥊','🥋','🛹','🛼','⛸️','🎿','⛷️','🏂','🏋️','🤸','⛹️','🤺','🤾',
-          '🏌️','🏇','🧘','🏄','🏊','🤽','🚣','🧗','🚴','🏆','🥇','🥈','🥉','🏅','🎖️','🎫',
-          '🎟️','🎪','🎭','🎨','🎬','🎤','🎧','🎼','🎹','🥁','🎷','🎺','🎸','🎻','🎲','♟️',
-          '🎯','🎳','🎮','🎰','🧩'
+          '⚽', '🏀', '🏈', '⚾', '🥎', '🎾', '🏐', '🏉', '🎱', '🏓', '🏸', '🏒', '🏏', '🥅', '⛳', '🪁',
+          '🏹', '🎣', '🤿', '🥊', '🥋', '🛹', '🛼', '⛸️', '🎿', '⛷️', '🏂', '🏋️', '🤸', '⛹️', '🤺', '🤾',
+          '🏌️', '🏇', '🧘', '🏄', '🏊', '🤽', '🚣', '🧗', '🚴', '🏆', '🥇', '🥈', '🥉', '🏅', '🎖️', '🎫',
+          '🎟️', '🎪', '🎭', '🎨', '🎬', '🎤', '🎧', '🎼', '🎹', '🥁', '🎷', '🎺', '🎸', '🎻', '🎲', '♟️',
+          '🎯', '🎳', '🎮', '🎰', '🧩'
         ]
       },
       {
         id: 'travel',
         name: 'Travel & Places',
         emojis: [
-          '🚗','🚕','🚙','🚌','🚎','🏎️','🚓','🚑','🚒','🚐','🚚','🚛','🚜','🛴','🚲','🛵',
-          '🏍️','🚨','🚔','🚍','🚘','🚠','🚃','🚋','🚂','🚆','🚇','🚊','🚁','✈️','🛫','🛬',
-          '🚀','🛸','⛵','🚤','🛳️','⛴️','🚢','⚓','⛽','🚧','🚥','🚦','🗿','🗽','🗼','🏰',
-          '🏟️','🎡','🎢','🏖️','🏝️','🌋','⛰️','🏔️','🏕️','⛺','🏠','🏡','🏢','🏬',
-          '🏥','🏦','🏨','🏪','🏫','🏛️','⛪','🕌','⛩️'
+          '🚗', '🚕', '🚙', '🚌', '🚎', '🏎️', '🚓', '🚑', '🚒', '🚐', '🚚', '🚛', '🚜', '🛴', '🚲', '🛵',
+          '🏍️', '🚨', '🚔', '🚍', '🚘', '🚠', '🚃', '🚋', '🚂', '🚆', '🚇', '🚊', '🚁', '✈️', '🛫', '🛬',
+          '🚀', '🛸', '⛵', '🚤', '🛳️', '⛴️', '🚢', '⚓', '⛽', '🚧', '🚥', '🚦', '🗿', '🗽', '🗼', '🏰',
+          '🏟️', '🎡', '🎢', '🏖️', '🏝️', '🌋', '⛰️', '🏔️', '🏕️', '⛺', '🏠', '🏡', '🏢', '🏬',
+          '🏥', '🏦', '🏨', '🏪', '🏫', '🏛️', '⛪', '🕌', '⛩️'
         ]
       },
       {
         id: 'objects',
         name: 'Objects',
         emojis: [
-          '⌚','📱','📲','💻','⌨️','🖥️','🖨️','🖱️','🕹️','💾','💿','📀','📷','📸','📹','🎥',
-          '📽️','📞','☎️','📟','📠','📺','📻','🎙️','⏰','🕰️','⌛','⏳','📡','🔋','🔌','💡',
-          '🔦','🕯️','💸','💵','💴','💶','💷','🪙','💰','💳','💎','⚖️','🪜','🧰','🔧','🔨',
-          '⚒️','🛠️','⛏️','🔩','⚙️','🧱','⛓️','🧲','🔫','💣','🧨','🔪','🗡️','⚔️','🛡️','🔮',
-          '📿','💈','⚗️','🔭','🔬','🩹','🩺','💊','💉','🧬','🧹','🧺','🧻','🚽','🚿','🛁',
-          '🧼','🪥','🪒','🧽','🧴','🔑','🗝️','🚪','🪑','🛏️','🧸','🖼️','🛍️','🛒','🎁','🎈',
-          '🎀','🎉','🎊','✉️','📩','📨','📧','💌','📦','🏷️','📜','📃','📄','📑','🧾','📊',
-          '📈','📉','📋','📁','📂','🗂️','📰','📓','📕','📗','📘','📙','📚','📖','🔖','🔗',
-          '📎','🖇️','📐','📏','📌','📍','✂️','🖊️','🖋️','✒️','🖌️','🖍️','📝','✏️','🔍','🔎',
-          '🔒','🔓'
+          '⌚', '📱', '📲', '💻', '⌨️', '🖥️', '🖨️', '🖱️', '🕹️', '💾', '💿', '📀', '📷', '📸', '📹', '🎥',
+          '📽️', '📞', '☎️', '📟', '📠', '📺', '📻', '🎙️', '⏰', '🕰️', '⌛', '⏳', '📡', '🔋', '🔌', '💡',
+          '🔦', '🕯️', '💸', '💵', '💴', '💶', '💷', '🪙', '💰', '💳', '💎', '⚖️', '🪜', '🧰', '🔧', '🔨',
+          '⚒️', '🛠️', '⛏️', '🔩', '⚙️', '🧱', '⛓️', '🧲', '🔫', '💣', '🧨', '🔪', '🗡️', '⚔️', '🛡️', '🔮',
+          '📿', '💈', '⚗️', '🔭', '🔬', '🩹', '🩺', '💊', '💉', '🧬', '🧹', '🧺', '🧻', '🚽', '🚿', '🛁',
+          '🧼', '🪥', '🪒', '🧽', '🧴', '🔑', '🗝️', '🚪', '🪑', '🛏️', '🧸', '🖼️', '🛍️', '🛒', '🎁', '🎈',
+          '🎀', '🎉', '🎊', '✉️', '📩', '📨', '📧', '💌', '📦', '🏷️', '📜', '📃', '📄', '📑', '🧾', '📊',
+          '📈', '📉', '📋', '📁', '📂', '🗂️', '📰', '📓', '📕', '📗', '📘', '📙', '📚', '📖', '🔖', '🔗',
+          '📎', '🖇️', '📐', '📏', '📌', '📍', '✂️', '🖊️', '🖋️', '✒️', '🖌️', '🖍️', '📝', '✏️', '🔍', '🔎',
+          '🔒', '🔓'
         ]
       },
       {
         id: 'symbols',
         name: 'Symbols',
         emojis: [
-          '❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❤️‍🔥','❤️‍🩹','❣️','💕','💞','💓',
-          '💗','💖','💘','💝','💟','☮️','✝️','☪️','🕉️','☸️','✡️','🔯','🕎','☯️','☦️','🛐',
-          '♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓','🆔','⚛️','☢️','☣️','📴',
-          '📳','🈶','🈚','🆚','💮','🉐','㊙️','㊗️','🈴','🈵','🈹','🈲','🅰️','🅱️','🆎','🅾️',
-          '🆘','❌','⭕','🛑','⛔','📛','🚫','💯','💢','♨️','❗️','❕','❓','❔','‼️','⁉️',
-          '⚠️','🚸','🔱','⚜️','🔰','♻️','✅','❇️','✳️','❎','🌐','💠','🌀','💤','🏧','🚾',
-          '♿','🅿️','🈳','🈂️','🛂','🛃','🛄','🛅','🚹','🚺','🚼','🚻','🚮','🎦','📶','🈁',
-          '🆖','🆗','🆙','🆒','🆕','🆓','0️⃣','1️⃣','2️⃣','3️⃣','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣','9️⃣',
-          '🔟','🔢','#️⃣','*️⃣','▶️','⏸️','⏯️','⏹️','⏺️','⏭️','⏮️','⏩','⏪','⏫','⏬','◀️',
-          '🔼','🔽','➡️','⬅️','⬆️','⬇️','↗️','↘️','↙️','↖️','↕️','↔️','🔄','↪️','↩️','⤴️',
-          '⤵️','🔀','🔁','🔂','🎵','🎶','➕','➖','➗','✖️','🟰','♾️','💲','💱','™️','©️',
-          '®️','✔️','☑️','🔘','🔴','🟠','🟡','🟢','🔵','🟣','⚫','⚪','🟤','🔺','🔻','🔸',
-          '🔹','🔶','🔷','▫️','▪️','◽','◾','◻️','◼️','🟥','🟧','🟨','🟩','🟦','🟪','⬛',
-          '⬜','🟫','🔈','🔇','🔉','🔊','🔔','🔕','📣','📢','💬','💭','🗯️','♠️','♣️','♥️',
-          '♦️','🃏'
+          '❤️', '🧡', '💛', '💚', '💙', '💜', '🖤', '🤍', '🤎', '💔', '❤️‍🔥', '❤️‍🩹', '❣️', '💕', '💞', '💓',
+          '💗', '💖', '💘', '💝', '💟', '☮️', '✝️', '☪️', '🕉️', '☸️', '✡️', '🔯', '🕎', '☯️', '☦️', '🛐',
+          '♈', '♉', '♊', '♋', '♌', '♍', '♎', '♏', '♐', '♑', '♒', '♓', '🆔', '⚛️', '☢️', '☣️', '📴',
+          '📳', '🈶', '🈚', '🆚', '💮', '🉐', '㊙️', '㊗️', '🈴', '🈵', '🈹', '🈲', '🅰️', '🅱️', '🆎', '🅾️',
+          '🆘', '❌', '⭕', '🛑', '⛔', '📛', '🚫', '💯', '💢', '♨️', '❗️', '❕', '❓', '❔', '‼️', '⁉️',
+          '⚠️', '🚸', '🔱', '⚜️', '🔰', '♻️', '✅', '❇️', '✳️', '❎', '🌐', '💠', '🌀', '💤', '🏧', '🚾',
+          '♿', '🅿️', '🈳', '🈂️', '🛂', '🛃', '🛄', '🛅', '🚹', '🚺', '🚼', '🚻', '🚮', '🎦', '📶', '🈁',
+          '🆖', '🆗', '🆙', '🆒', '🆕', '🆓', '0️⃣', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣', '9️⃣',
+          '🔟', '🔢', '#️⃣', '*️⃣', '▶️', '⏸️', '⏯️', '⏹️', '⏺️', '⏭️', '⏮️', '⏩', '⏪', '⏫', '⏬', '◀️',
+          '🔼', '🔽', '➡️', '⬅️', '⬆️', '⬇️', '↗️', '↘️', '↙️', '↖️', '↕️', '↔️', '🔄', '↪️', '↩️', '⤴️',
+          '⤵️', '🔀', '🔁', '🔂', '🎵', '🎶', '➕', '➖', '➗', '✖️', '🟰', '♾️', '💲', '💱', '™️', '©️',
+          '®️', '✔️', '☑️', '🔘', '🔴', '🟠', '🟡', '🟢', '🔵', '🟣', '⚫', '⚪', '🟤', '🔺', '🔻', '🔸',
+          '🔹', '🔶', '🔷', '▫️', '▪️', '◽', '◾', '◻️', '◼️', '🟥', '🟧', '🟨', '🟩', '🟦', '🟪', '⬛',
+          '⬜', '🟫', '🔈', '🔇', '🔉', '🔊', '🔔', '🔕', '📣', '📢', '💬', '💭', '🗯️', '♠️', '♣️', '♥️',
+          '♦️', '🃏'
         ]
       },
       {
         id: 'flags',
         name: 'Flags',
         emojis: [
-          '🚩','🎌','🏁','🏴','🏳️','🏳️‍🌈','🏳️‍⚧️','🏴‍☠️','🇦🇺','🇧🇷','🇨🇦','🇨🇳','🇩🇪','🇪🇸','🇫🇷','🇬🇧',
-          '🇮🇳','🇮🇩','🇮🇹','🇯🇵','🇰🇷','🇲🇽','🇳🇱','🇵🇭','🇷🇺','🇸🇦','🇸🇬','🇺🇸','🇻🇳','🇿🇦'
+          '🚩', '🎌', '🏁', '🏴', '🏳️', '🏳️‍🌈', '🏳️‍⚧️', '🏴‍☠️', '🇦🇺', '🇧🇷', '🇨🇦', '🇨🇳', '🇩🇪', '🇪🇸', '🇫🇷', '🇬🇧',
+          '🇮🇳', '🇮🇩', '🇮🇹', '🇯🇵', '🇰🇷', '🇲🇽', '🇳🇱', '🇵🇭', '🇷🇺', '🇸🇦', '🇸🇬', '🇺🇸', '🇻🇳', '🇿🇦'
         ]
       }
     ];
@@ -2523,6 +2181,7 @@ class PadlesShelfApp {
   }
 
   toggleCardEmojiReaction(cardId, emoji) {
+    if (!this.requireAuth('react to posts')) return;
     const card = this.findCardById(cardId);
     if (!card) return;
 
@@ -2554,7 +2213,7 @@ class PadlesShelfApp {
     card.hasReacted = Object.values(card.emojiReactions).some(r => r.userReacted);
 
     this.saveState();
-    this.renderBoard();
+    this.updateCardElement(cardId);
     if (this.cardDetailModal && !this.cardDetailModal.hidden && this.activeDetailCardId === cardId) {
       if (this.detailReactionBtn) {
         this.detailReactionBtn.classList.toggle('has-reacted', !!card.hasReacted);
@@ -2596,6 +2255,7 @@ class PadlesShelfApp {
             this.showToast(`Starting slideshow from ${section.title}`);
             break;
           case 'new-section-left': {
+            if (!this.requireAuth('create a section')) return;
             const nextNum = this.state.sections.length + 1;
             const newSec = { id: 'sec-' + Date.now(), title: `Section ${nextNum}`, cards: [] };
             this.state.sections.splice(sectionIndex, 0, newSec);
@@ -2608,6 +2268,7 @@ class PadlesShelfApp {
             break;
           }
           case 'new-section-right': {
+            if (!this.requireAuth('create a section')) return;
             const nextNum = this.state.sections.length + 1;
             const newSec = { id: 'sec-' + Date.now(), title: `Section ${nextNum}`, cards: [] };
             this.state.sections.splice(sectionIndex + 1, 0, newSec);
@@ -2632,6 +2293,7 @@ class PadlesShelfApp {
             break;
           }
           case 'rename-section': {
+            if (!this.requireAuth('rename sections')) return;
             const newTitle = prompt('Enter new section name:', section.title);
             if (newTitle && newTitle.trim()) {
               section.title = newTitle.trim();
@@ -2659,6 +2321,7 @@ class PadlesShelfApp {
             this.showToast('Breakout room link copied!');
             break;
           case 'delete-section': {
+            if (!this.requireAuth('delete sections')) return;
             if (this.state.sections.length <= 1) {
               alert('Cannot delete the only section on the board.');
               return;
@@ -2680,10 +2343,10 @@ class PadlesShelfApp {
     });
   }
 
-  openSectionContextMenu(sectionId, targetEl) {
+  openSectionContextMenu(sectionId, targetEl, mouseEvent = null) {
     this.closeAllPopovers();
     this.activeSectionContextId = sectionId;
-    if (!this.sectionContextMenu || !targetEl) return;
+    if (!this.sectionContextMenu || (!targetEl && !mouseEvent)) return;
 
     const isOwner = this.isBoardOwner();
     const guestAllowed = new Set(['add-post', 'start-slideshow', 'copy-section-name']);
@@ -2706,13 +2369,25 @@ class PadlesShelfApp {
       }
     });
 
-    const rect = targetEl.getBoundingClientRect();
     const menuWidth = 256;
-    let left = rect.left;
+    const menuHeight = 320;
+    let left;
+    let top;
+    if (mouseEvent) {
+      left = mouseEvent.clientX;
+      top = mouseEvent.clientY;
+    } else {
+      const rect = targetEl.getBoundingClientRect();
+      left = rect.left;
+      top = rect.bottom + 6;
+    }
     if (left + menuWidth > window.innerWidth - 16) {
       left = window.innerWidth - menuWidth - 16;
     }
-    this.sectionContextMenu.style.top = `${rect.bottom + 6}px`;
+    if (top + menuHeight > window.innerHeight - 16) {
+      top = Math.max(12, window.innerHeight - menuHeight - 16);
+    }
+    this.sectionContextMenu.style.top = `${Math.max(12, top)}px`;
     this.sectionContextMenu.style.left = `${Math.max(12, left)}px`;
     this.sectionContextMenu.hidden = false;
   }
@@ -2722,6 +2397,63 @@ class PadlesShelfApp {
       this.sectionContextMenu.hidden = true;
     }
     this.activeSectionContextId = null;
+  }
+
+  initBoardContextMenu() {
+    if (!this.boardContextMenu) return;
+
+    document.addEventListener('contextmenu', (e) => {
+      if (!this.boardContainer || this.boardContainer.style.display === 'none') return;
+      if (this.landingView && !this.landingView.hidden) return;
+      if (this.dashboardView && !this.dashboardView.hidden) return;
+      if (this.authStandaloneView && !this.authStandaloneView.hidden) return;
+      if (e.target.closest('.padlet-card, .section-column, .composer-card, .padlet-dropdown-menu, .surface-topbar, .drafts-dock-container, .submodal-backdrop, .modal-overlay, .settings-panel')) {
+        return;
+      }
+      e.preventDefault();
+      this.openBoardContextMenu(e);
+    });
+
+    this.boardContextMenu.querySelectorAll('.menu-action-item').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const action = btn.dataset.action;
+        this.closeAllPopovers();
+        switch (action) {
+          case 'board-add-post':
+            this.openComposer();
+            break;
+          case 'board-add-section':
+            document.getElementById('addSectionBtn')?.click();
+            break;
+          case 'board-copy-link':
+            this.copyBoardLink();
+            break;
+          case 'board-open-settings':
+            this.openSettingsDrawer();
+            break;
+        }
+      });
+    });
+  }
+
+  openBoardContextMenu(mouseEvent) {
+    this.closeAllPopovers();
+    if (!this.boardContextMenu || !mouseEvent) return;
+
+    const menuWidth = 220;
+    const menuHeight = 180;
+    let left = mouseEvent.clientX;
+    let top = mouseEvent.clientY;
+    if (left + menuWidth > window.innerWidth - 16) {
+      left = window.innerWidth - menuWidth - 16;
+    }
+    if (top + menuHeight > window.innerHeight - 16) {
+      top = Math.max(12, window.innerHeight - menuHeight - 16);
+    }
+    this.boardContextMenu.style.top = `${Math.max(12, top)}px`;
+    this.boardContextMenu.style.left = `${Math.max(12, left)}px`;
+    this.boardContextMenu.hidden = false;
   }
 
   /* ========================================================================
@@ -2754,6 +2486,13 @@ class PadlesShelfApp {
           case 'open-new-tab':
             window.open(window.location.href, '_blank');
             this.showToast('Opened post in new tab');
+            break;
+
+          case 'download-attachment':
+            if (card.attachment && card.attachment.url) {
+              triggerDownload(card.attachment.url, card.attachment.title || card.title || 'download');
+              this.showToast('Downloading attachment...');
+            }
             break;
 
           case 'copy-link':
@@ -2827,14 +2566,12 @@ class PadlesShelfApp {
           }
 
           case 'delete-post': {
+            if (!this.requireAuth('delete posts')) return;
             if (section) {
               const attachment = card.attachment;
               if (attachment && (attachment.key || attachment.url) && window.padlesR2) {
                 const auth = this.getR2AuthContext ? this.getR2AuthContext() : {};
                 window.padlesR2.deleteMedia(attachment.key || attachment.url, { authToken: auth.authToken });
-              }
-              if (attachment && attachment.storageId && window.padlesMediaDB) {
-                window.padlesMediaDB.deleteBlob(attachment.storageId);
               }
               section.cards = section.cards.filter(c => c.id !== card.id);
               this.saveState();
@@ -2888,6 +2625,11 @@ class PadlesShelfApp {
 
     if (this.pinActionLabel) {
       this.pinActionLabel.textContent = card.pinned ? 'Unpin post' : 'Pin post';
+    }
+
+    const downloadMenuItem = this.cardContextMenu.querySelector('[data-action="download-attachment"]');
+    if (downloadMenuItem) {
+      downloadMenuItem.style.display = (card.attachment && card.attachment.url) ? 'flex' : 'none';
     }
 
     const menuWidth = 256;
@@ -3013,15 +2755,18 @@ class PadlesShelfApp {
     if (this.detailCommentForm) {
       this.detailCommentForm.addEventListener('submit', (e) => {
         e.preventDefault();
+        if (!this.requireAuth('add a comment')) return;
         const text = this.detailCommentInput ? this.detailCommentInput.value.trim() : '';
         if (!text) return;
         const card = this.findCardById(this.activeDetailCardId);
         if (!card) return;
 
+        const commentAuthor = this.backend?.currentUser?.name || 'User';
         if (!card.comments) card.comments = [];
         card.comments.push({
           id: 'comment-' + Date.now(),
           author: 'You',
+          author: commentAuthor,
           text: text,
           timestamp: 'Just now'
         });
@@ -3033,6 +2778,7 @@ class PadlesShelfApp {
 
         if (this.backend && this.backend.isConnected) {
           this.backend.addComment(card.id, 'Salman Madani', text);
+          this.backend.addComment(card.id, commentAuthor, text);
         }
       });
     }
@@ -3122,7 +2868,7 @@ class PadlesShelfApp {
             this.detailMediaCanvas.innerHTML = `
               <div style="display:flex;flex-direction:column;align-items:center;gap:16px;max-width:85%;">
                 <img src="${this.escapeHtml(att.thumbnailUrl || att.url)}" style="border-radius:16px;box-shadow:0 16px 40px rgba(0,0,0,0.7);max-height:65vh;" alt="${this.escapeHtml(att.caption || '')}" />
-                <a href="${att.videoUrl || 'https://youtube.com'}" target="_blank" class="detail-reaction-btn" style="background:#ff0000;color:#fff;text-decoration:none;">
+                <a href="${this.sanitizeUrl(att.videoUrl, 'https://youtube.com')}" target="_blank" class="detail-reaction-btn" style="background:#ff0000;color:#fff;text-decoration:none;">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 3 20 12 6 21 6 3"/></svg>
                   Watch on YouTube
                 </a>
@@ -3138,9 +2884,61 @@ class PadlesShelfApp {
             </div>
           `;
         } else if (att.thumbnailUrl || att.url) {
-          this.detailMediaCanvas.innerHTML = `
-            <img src="${this.escapeHtml(att.url || att.thumbnailUrl)}" style="max-height:70vh; max-width:90%; border-radius:16px; object-fit:contain; box-shadow:0 16px 40px rgba(0,0,0,0.6);" alt="Media attachment" />
+          const mediaMeta = classifyMedia(att);
+          const safeUrl = this.sanitizeUrl(att.url || att.thumbnailUrl);
+          const fileName = att.title || att.caption || 'Document';
+          const sizeLabel = formatFileSize(att.size);
+
+          if (mediaMeta.kind === 'pdf' && safeUrl) {
+            this.detailMediaCanvas.innerHTML = `
+              <iframe src="${safeUrl}" class="detail-doc-iframe" title="${this.escapeHtml(fileName)}"></iframe>
+            `;
+          } else if (mediaMeta.kind === 'office' && att.url) {
+            const officeUrl = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(att.url)}`;
+            this.detailMediaCanvas.innerHTML = `
+              <iframe src="${this.escapeHtml(officeUrl)}" class="detail-doc-iframe" title="${this.escapeHtml(fileName)}"></iframe>
+            `;
+          } else if (mediaMeta.kind === 'text' && att.url) {
+            this.detailMediaCanvas.innerHTML = `<pre class="detail-text-preview">Loading preview...</pre>`;
+            const preEl = this.detailMediaCanvas.querySelector('.detail-text-preview');
+            fetch(att.url)
+              .then(r => {
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                return r.text();
+              })
+              .then(text => {
+                if (preEl) preEl.textContent = text;
+              })
+              .catch(() => {
+                if (preEl) preEl.textContent = 'Preview unavailable. Use Download below to open this file.';
+              });
+          } else if (mediaMeta.kind === 'archive' || mediaMeta.kind === 'file') {
+            this.detailMediaCanvas.innerHTML = `
+              <div class="detail-text-presentation" style="text-align:center; display:flex; flex-direction:column; align-items:center; gap:14px;">
+                <div class="file-badge-pill" style="background:${mediaMeta.badgeColor}; font-size:15px; padding:10px 16px;">${this.escapeHtml(mediaMeta.label)}</div>
+                <h3 style="margin:0; font-size:18px; color:#ffffff;">${this.escapeHtml(fileName)}</h3>
+                ${sizeLabel ? `<p style="margin:0; color:rgba(255,255,255,0.65); font-size:13px;">${this.escapeHtml(sizeLabel)}</p>` : ''}
+              </div>
+            `;
+          } else {
+            this.detailMediaCanvas.innerHTML = `
+              <img src="${this.escapeHtml(att.url || att.thumbnailUrl)}" style="max-height:70vh; max-width:90%; border-radius:16px; object-fit:contain; box-shadow:0 16px 40px rgba(0,0,0,0.6);" alt="${this.escapeHtml(fileName)}" />
+            `;
+          }
+        }
+
+        if (att && att.url && att.type !== 'poll' && att.type !== 'location') {
+          const safeOpenUrl = this.sanitizeUrl(att.url);
+          const toolbar = document.createElement('div');
+          toolbar.className = 'detail-media-toolbar';
+          toolbar.innerHTML = `
+            <button type="button" class="detail-toolbar-btn" id="detailDownloadBtn">Download</button>
+            ${safeOpenUrl ? `<a href="${safeOpenUrl}" target="_blank" rel="noopener noreferrer" class="detail-toolbar-btn">Open in new tab ↗</a>` : ''}
           `;
+          toolbar.querySelector('#detailDownloadBtn')?.addEventListener('click', () => {
+            triggerDownload(att.url, att.title || card.title || 'download');
+          });
+          this.detailMediaCanvas.appendChild(toolbar);
         }
       } else {
         let bodyHtml = '';
@@ -3831,7 +3629,7 @@ class PadlesShelfApp {
     if (this.avActiveStream) {
       try {
         this.avActiveStream.getTracks().forEach(t => t.stop());
-      } catch (e) {}
+      } catch (e) { }
       this.avActiveStream = null;
     }
     if (this.avVideoPreview) {
@@ -3932,7 +3730,7 @@ class PadlesShelfApp {
     if (this.avAudioContext && this.avAudioContext.state !== 'closed') {
       try {
         this.avAudioContext.close();
-      } catch (e) {}
+      } catch (e) { }
       this.avAudioContext = null;
     }
     this.avAudioAnalyser = null;
@@ -4145,7 +3943,7 @@ class PadlesShelfApp {
         this.avVideoPreview.srcObject = finalStream;
         this.avVideoPreview.classList.remove('is-mirrored');
         this.avVideoPreview.hidden = false;
-        try { await this.avVideoPreview.play(); } catch (e) {}
+        try { await this.avVideoPreview.play(); } catch (e) { }
       }
 
       if (this.avScreenPreflight) this.avScreenPreflight.hidden = true;
@@ -4197,7 +3995,7 @@ class PadlesShelfApp {
       }
       try {
         this.avMediaRecorder.stop();
-      } catch (e) {}
+      } catch (e) { }
       this.avMediaRecorder = null;
     }
   }
@@ -4279,7 +4077,7 @@ class PadlesShelfApp {
             <svg width="40" height="40" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23" stroke="currentColor" stroke-width="2"/><line x1="8" y1="23" x2="16" y2="23" stroke="currentColor" stroke-width="2"/></svg>
           </div>
           <h4>Audio Reflection Ready</h4>
-          <audio src="${this.avCapturedPreviewUrl}" controls autoplay></audio>
+          <audio src="${this.sanitizeUrl(this.avCapturedPreviewUrl)}" controls autoplay></audio>
         `;
         this.avReviewMediaWrap.appendChild(audioWrap);
       }
@@ -4495,7 +4293,7 @@ class PadlesShelfApp {
       try {
         const ctx = this.drawCanvas.getContext('2d');
         previousData = ctx.getImageData(0, 0, this.drawCanvas.width, this.drawCanvas.height);
-      } catch (e) {}
+      } catch (e) { }
     }
 
     this.drawCanvas.width = width;
@@ -4521,7 +4319,7 @@ class PadlesShelfApp {
       if (this.drawUndoStack.length > 30) this.drawUndoStack.shift();
       this.drawRedoStack = [];
       this.updateDrawUndoRedoButtons();
-    } catch (e) {}
+    } catch (e) { }
   }
 
   undoDraw() {
@@ -4914,7 +4712,7 @@ class PadlesShelfApp {
     poll.totalVotes = poll.options.reduce((sum, o) => sum + (o.votes || 0), 0);
     localStorage.setItem(storageKey, JSON.stringify(votedList));
     this.saveState();
-    this.renderBoard();
+    this.updateCardElement(cardId);
 
     if (this.activeDetailCardId === cardId) {
       this.openCardDetailModal(cardId);
@@ -5150,7 +4948,7 @@ class PadlesShelfApp {
         if (this.linkModalPreviewBox) this.linkModalPreviewBox.hidden = false;
         if (this.linkPreviewHost) this.linkPreviewHost.textContent = u.hostname;
         if (this.linkPreviewTitle) this.linkPreviewTitle.textContent = val;
-      } catch (e) {}
+      } catch (e) { }
     } else {
       if (this.linkModalPreviewBox) this.linkModalPreviewBox.hidden = true;
     }
@@ -5776,7 +5574,7 @@ class PadlesShelfApp {
     if (tool === 'upload') {
       const input = document.createElement('input');
       input.type = 'file';
-      input.accept = 'image/*,video/*,audio/*,.pdf,.doc,.docx';
+      input.accept = 'image/*,video/*,audio/*,.pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.csv,.txt,.md,.zip';
       input.onchange = async (e) => {
         const file = e.target.files[0];
         if (file) {
@@ -5808,7 +5606,7 @@ class PadlesShelfApp {
               category: 'upload',
               provider: 'Upload',
               title: file.name,
-              thumbnailUrl: uploaded.thumbnailUrl || (isImg ? uploaded.url : 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600'),
+              thumbnailUrl: uploaded.thumbnailUrl || (isImg ? uploaded.url : ''),
               url: uploaded.url,
               key: uploaded.key || null,
               storageId: uploaded.storageId,
@@ -6221,6 +6019,7 @@ class PadlesShelfApp {
 
     // Add Section button
     document.getElementById('addSectionBtn')?.addEventListener('click', () => {
+      if (!this.requireAuth('create a section')) return;
       const nextNum = this.state.sections.length + 1;
       const newSec = {
         id: 'sec-' + Date.now(),
@@ -6312,6 +6111,8 @@ class PadlesShelfApp {
         type: 'title',
         title: this.state.boardTitle || 'Physics Audio Reflections: I see, I think, I wonder',
         author: this.state.boardAuthor || 'Salman Madani • 6d'
+        title: this.state.boardTitle || this.state.board?.title || 'Untitled Board',
+        author: this.state.boardAuthor || 'Anonymous'
       }
     ];
 
@@ -6760,6 +6561,7 @@ class PadlesShelfApp {
     const titleInput = document.getElementById('wall-title-input');
     if (titleInput) {
       titleInput.value = s.title || this.state.title || 'Physics Audio Reflections: I see, I think, I wonder';
+      titleInput.value = s.title || this.state.title || 'Untitled Board';
       titleInput.style.height = 'auto';
       titleInput.style.height = `${titleInput.scrollHeight}px`;
     }
@@ -7171,12 +6973,15 @@ class PadlesShelfApp {
 
   applyLoadedSettings() {
     const s = this.state.settings || {};
-    
+
     // 1. Title
     const title = s.title || this.state.title || 'Physics Audio Reflections: I see, I think, I wonder';
+    const title = s.title || this.state.title || 'Untitled Board';
     const titleEl = document.getElementById('boardTitle');
     if (titleEl) titleEl.textContent = title;
-    document.title = `${title} — Padles`;
+    if (this.boardContainer && this.boardContainer.style.display !== 'none') {
+      document.title = `${title} — Padles`;
+    }
     const titleInput = document.getElementById('wall-title-input');
     if (titleInput) titleInput.value = title;
 
@@ -7284,9 +7089,9 @@ class PadlesShelfApp {
       const btn = document.getElementById(id);
       if (btn) {
         btn.classList.toggle('active', (id === 'fontBtnNiagara' && fontName === 'niagara') ||
-                                        (id === 'fontBtnThames' && fontName === 'thames') ||
-                                        (id === 'fontBtnFuji' && fontName === 'fuji') ||
-                                        (id === 'fontBtnAlps' && fontName === 'alps'));
+          (id === 'fontBtnThames' && fontName === 'thames') ||
+          (id === 'fontBtnFuji' && fontName === 'fuji') ||
+          (id === 'fontBtnAlps' && fontName === 'alps'));
       }
     });
     if (!this.state.settings) this.state.settings = {};
@@ -7420,6 +7225,12 @@ class PadlesShelfApp {
 
   syncSettingsToCloud() {
     if (this.backend && this.backend.isConnected && this.state.settings) {
+      if (!this.state.settings.title) {
+        const existingTitle = this.state.board?.title || this.state.title || '';
+        if (existingTitle) {
+          this.state.settings.title = existingTitle;
+        }
+      }
       this.backend.updateBoardSettings?.(this.state.settings);
     }
   }
@@ -7526,7 +7337,7 @@ class PadlesShelfApp {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `wallpaper-card-btn ${currentWp === w.id ? 'active' : ''}`;
-        
+
         const preview = document.createElement('div');
         preview.className = 'wp-card-preview';
         if (w.gradient) preview.style.background = w.gradient;
@@ -7636,7 +7447,10 @@ class PadlesShelfApp {
       const iconEl = document.getElementById('boardIcon');
       if (iconEl) {
         if (iconVal && (iconVal.startsWith('http') || iconVal.startsWith('data:'))) {
-          iconEl.innerHTML = `<img src="${iconVal}" style="width: 24px; height: 24px; border-radius: 6px; object-fit: cover; vertical-align: middle;" />`;
+          const safeIconUrl = this.sanitizeUrl(iconVal);
+          if (safeIconUrl) {
+            iconEl.innerHTML = `<img src="${safeIconUrl}" style="width: 24px; height: 24px; border-radius: 6px; object-fit: cover; vertical-align: middle;" />`;
+          }
         } else {
           iconEl.textContent = iconVal;
         }
@@ -7885,9 +7699,9 @@ class PadlesShelfApp {
 
   toggleFullscreen() {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
+      document.documentElement.requestFullscreen().catch(() => { });
     } else {
-      document.exitFullscreen().catch(() => {});
+      document.exitFullscreen().catch(() => { });
     }
   }
 
@@ -8259,26 +8073,24 @@ class PadlesShelfApp {
   }
 
   async syncFromCloud(targetBoardId = null) {
-    if (!this.backend || !this.backend.isConnected) return;
+    if (!this.backend || !this.backend.isConnected) return false;
     const boardId = targetBoardId || this.currentBoardId || this.backend.activeBoardId || 'board-default-physics';
     this.backend.activeBoardId = boardId;
     try {
       const cloudData = await this.backend.loadBoard(boardId);
-      if (cloudData && cloudData.sections && cloudData.sections.length > 0) {
-        const localDrafts = this.state.drafts;
+      if (cloudData) {
+        const localDrafts = this.state?.drafts || [];
         this.state = cloudData;
-        this.state.drafts = localDrafts || [];
-        this.saveState();
+        this.state.drafts = localDrafts;
         this.renderBoard();
-        this.showToast('Board synchronized with Supabase!');
-      } else if (cloudData && (!cloudData.sections || cloudData.sections.length === 0)) {
-        // Cloud board exists but is empty, push local state
-        await this.backend.pushLocalStateToCloud(this.state, boardId);
-        this.showToast('Cloud board initialized from local data!');
+        this.renderDraftsDock();
+        return true;
       }
     } catch (err) {
       console.warn('Error during cloud sync:', err);
+      this.showToast('Failed to load board from Supabase.');
     }
+    return false;
   }
 
   handleRealtimePostChange(payload) {
@@ -8497,11 +8309,11 @@ class PadlesShelfApp {
     if (this.accountDropdownAvatar && user) {
       this.accountDropdownAvatar.src = user.avatar || 'https://padlet.net/identicons/6461510121x24.png';
     }
-    if (this.accountDropdownName && user) {
-      this.accountDropdownName.textContent = user.name || 'Salman Madani';
+    if (this.accountDropdownName) {
+      this.accountDropdownName.textContent = (isAuthed && user?.name) ? user.name : 'Guest';
     }
-    if (this.accountDropdownEmail && user) {
-      this.accountDropdownEmail.textContent = user.email || 'salman@padles.dev';
+    if (this.accountDropdownEmail) {
+      this.accountDropdownEmail.textContent = (isAuthed && user?.email) ? user.email : 'Not signed in';
     }
   }
 
@@ -8538,7 +8350,74 @@ class PadlesShelfApp {
     }
   }
 
+  clearEmailVerificationCard(target = 'modal') {
+    const cardId = target === 'modal' ? 'authModalCard' : 'authStandaloneCard';
+    const card = document.getElementById(cardId);
+    if (!card) return;
+    card.querySelectorAll('.auth-verify-card').forEach(el => el.remove());
+    card.querySelectorAll('[data-auth-hidden="true"]').forEach(el => {
+      el.style.display = '';
+      el.removeAttribute('data-auth-hidden');
+    });
+  }
+
+  showEmailVerificationCard(target = 'modal', email = '') {
+    const cardId = target === 'modal' ? 'authModalCard' : 'authStandaloneCard';
+    const card = document.getElementById(cardId);
+    if (!card) return;
+
+    this.clearEmailVerificationCard(target);
+    Array.from(card.children).forEach(child => {
+      child.setAttribute('data-auth-hidden', 'true');
+      child.style.display = 'none';
+    });
+
+    const verifyCard = document.createElement('div');
+    verifyCard.className = 'auth-verify-card';
+    verifyCard.innerHTML = `
+      <div class="auth-verify-icon" aria-hidden="true">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="4" width="20" height="16" rx="2"/>
+          <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+        </svg>
+      </div>
+      <h2 class="auth-verify-title">Check your inbox</h2>
+      <p class="auth-verify-desc">
+        We sent a verification link to <strong>${this.escapeHtml(email)}</strong>.<br>
+        Click the link in that email to verify your account, then log in.
+      </p>
+      <div class="auth-verify-actions">
+        <button type="button" class="auth-verify-btn-primary" id="${cardId}BackToLoginBtn">Back to Log in</button>
+        <button type="button" class="auth-verify-btn-secondary" id="${cardId}ResendBtn">Resend verification email</button>
+      </div>
+    `;
+
+    card.appendChild(verifyCard);
+
+    const backBtn = verifyCard.querySelector(`#${cardId}BackToLoginBtn`);
+    backBtn?.addEventListener('click', () => {
+      this.setAuthMode('login', target);
+    });
+
+    const resendBtn = verifyCard.querySelector(`#${cardId}ResendBtn`);
+    resendBtn?.addEventListener('click', async () => {
+      if (!this.backend?.resendVerificationEmail) return;
+      resendBtn.disabled = true;
+      resendBtn.textContent = 'Sending...';
+      const res = await this.backend.resendVerificationEmail(email);
+      if (res.success) {
+        resendBtn.textContent = 'Verification email resent ✓';
+        this.showToast(`Verification email resent to ${email}`);
+      } else {
+        resendBtn.disabled = false;
+        resendBtn.textContent = 'Resend verification email';
+        this.showToast(res.error || 'Failed to resend email');
+      }
+    });
+  }
+
   setAuthMode(mode, target = 'modal') {
+    this.clearEmailVerificationCard(target);
     this.authMode = mode;
     const isLogin = mode === 'login';
     const prefix = target === 'modal' ? 'authModal' : 'authStandalone';
@@ -8595,6 +8474,12 @@ class PadlesShelfApp {
 
   openAuthStandalone(mode = 'login') {
     if (!this.authStandaloneView) return;
+    if (this.landingView) this.landingView.hidden = true;
+    if (this.dashboardView) this.dashboardView.hidden = true;
+    if (this.surfaceTopbar) this.surfaceTopbar.style.display = 'none';
+    if (this.surfaceHeaderBlock) this.surfaceHeaderBlock.style.display = 'none';
+    if (this.boardContainer) this.boardContainer.style.display = 'none';
+    if (this.floatingPostContainer) this.floatingPostContainer.style.display = 'none';
     this.setAuthMode(mode, 'standalone');
     this.authStandaloneView.hidden = false;
     const emailInput = document.getElementById('authStandaloneEmailInput');
@@ -8644,9 +8529,11 @@ class PadlesShelfApp {
     }
 
     // SSO Buttons handler
+    // SSO Buttons handler (Under construction until OAuth providers are enabled in Supabase)
     const handleSso = (provider) => {
       const demoEmail = `${provider.toLowerCase()}user@gmail.com`;
       this.handleAuthSubmission(demoEmail, 'demo123456', `${provider} User`, target);
+      this.showToast(`${provider} sign-in is under construction 🚧`);
     };
 
     if (googleBtn) googleBtn.addEventListener('click', () => handleSso('Google'));
@@ -8738,6 +8625,16 @@ class PadlesShelfApp {
         return;
       }
 
+      if (result.needsEmailConfirmation) {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Create account';
+        }
+        this.showEmailVerificationCard(target, email);
+        this.showToast(`Verification email sent to ${email}`);
+        return;
+      }
+
       // Success!
       const displayName = this.backend?.currentUser?.name || fullName || email.split('@')[0];
       this.showToast(`Welcome back, ${displayName}!`);
@@ -8745,6 +8642,7 @@ class PadlesShelfApp {
         this.closeAuthModal();
       } else {
         this.closeAuthStandalone();
+        this.showDashboard('recents');
       }
     } catch (err) {
       if (emailGroup) emailGroup.classList.add('has-error');
@@ -9016,9 +8914,9 @@ class PadlesShelfApp {
       }
       if (this.userAccountDropdown && !this.userAccountDropdown.hidden) {
         if (!this.userAccountDropdown.contains(e.target) &&
-            !e.target.closest('#sidebarProfileBtn') &&
-            !e.target.closest('#dashboardAvatarBtn') &&
-            !e.target.closest('#guest-id-card-avatar-anchor')) {
+          !e.target.closest('#sidebarProfileBtn') &&
+          !e.target.closest('#dashboardAvatarBtn') &&
+          !e.target.closest('#guest-id-card-avatar-anchor')) {
           this.userAccountDropdown.hidden = true;
         }
       }
@@ -9172,6 +9070,7 @@ class PadlesShelfApp {
   }
 
   openMakePadletModal() {
+    if (!this.requireAuth('create a Padles board')) return;
     if (!this.makePadletModal) return;
     this.makePadletModal.hidden = false;
     this.selectedCreationFormat = 'shelf';
@@ -9201,201 +9100,18 @@ class PadlesShelfApp {
   }
 
   getInitialBoardState(boardId) {
-    if (boardId === 'board-burrito-map') {
-      return {
-        board: {
-          title: 'San Francisco Burrito Map',
-          description: 'The quest for the ultimate mission-style burrito, carnitas, and salsas across SF.',
-          wallpaper: 'sunset'
-        },
-        sections: [
-          {
-            id: 'sec-mission',
-            title: 'Mission District',
-            cards: [
-              {
-                id: 'card-burrito-1',
-                subject: 'La Taqueria: The Legendary Dorado Style',
-                title: 'La Taqueria: The Legendary Dorado Style',
-                body: '<p>No rice, all flavor. Ordering "dorado style" gets the tortilla crisped to golden perfection on the flat top.</p>',
-                color: 'default',
-                pinned: false,
-                reactions: 12,
-                hasReacted: false,
-                attachment: {
-                  type: 'image',
-                  url: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80',
-                  title: 'Golden Dorado Burrito'
-                }
-              },
-              {
-                id: 'card-burrito-2',
-                subject: 'El Farolito: Midnight Carne Asada King',
-                title: 'El Farolito: Midnight Carne Asada King',
-                body: '<p>Massive portions, juicy steak, and open late until 2 AM. The quintessential SF post-concert sanctuary.</p>',
-                color: 'blue',
-                pinned: false,
-                reactions: 24,
-                hasReacted: false,
-                attachment: null
-              }
-            ]
-          },
-          {
-            id: 'sec-haight',
-            title: 'Haight-Ashbury',
-            cards: [
-              {
-                id: 'card-burrito-3',
-                subject: 'Street Taco: Crispy Pork Carnitas',
-                title: 'Street Taco: Crispy Pork Carnitas',
-                body: '<p>Fresh handmade corn tortillas and slow-braised carnitas with pickled red onions.</p>',
-                color: 'default',
-                pinned: false,
-                reactions: 8,
-                hasReacted: false,
-                attachment: null
-              }
-            ]
-          },
-          {
-            id: 'sec-northbeach',
-            title: 'North Beach & Chinatown',
-            cards: []
-          },
-          {
-            id: 'sec-soma',
-            title: 'SoMa & Financial District',
-            cards: []
-          }
-        ]
-      };
-    }
-
-    if (boardId === 'board-travel-itinerary') {
-      return {
-        board: {
-          title: 'Travel Itinerary: Tokyo & Kyoto',
-          description: '10-day adventure across Tokyo skyline, Mount Fuji, Kyoto shrines, and Osaka street food.',
-          wallpaper: 'oceanic'
-        },
-        sections: [
-          {
-            id: 'sec-tokyo',
-            title: 'Tokyo: Shinjuku & Shibuya',
-            cards: [
-              {
-                id: 'card-tokyo-1',
-                subject: 'Day 1: Shibuya Crossing & Meiji Shrine',
-                title: 'Day 1: Shibuya Crossing & Meiji Shrine',
-                body: '<p>Morning walk through the serene cedar forest of Meiji Jingu, followed by afternoon coffee overlooking the Shibuya scramble.</p>',
-                color: 'blue',
-                pinned: false,
-                reactions: 15,
-                hasReacted: false,
-                attachment: null
-              }
-            ]
-          },
-          {
-            id: 'sec-kyoto',
-            title: 'Kyoto: Arashiyama & Fushimi Inari',
-            cards: [
-              {
-                id: 'card-kyoto-1',
-                subject: 'Day 4: Early Morning Torii Gates',
-                title: 'Day 4: Early Morning Torii Gates',
-                body: '<p>Beat the crowd at Fushimi Inari by arriving at 6:30 AM. 10,000 vermilion torii gates winding up sacred Mount Inari.</p>',
-                color: 'default',
-                pinned: false,
-                reactions: 19,
-                hasReacted: false,
-                attachment: null
-              }
-            ]
-          },
-          {
-            id: 'sec-osaka',
-            title: 'Osaka: Dotonbori Feast',
-            cards: []
-          },
-          {
-            id: 'sec-packing',
-            title: 'Packing & Rail Passes',
-            cards: []
-          }
-        ]
-      };
-    }
-
-    if (boardId === 'board-growth-brainstorm') {
-      return {
-        board: {
-          title: 'Growth Brainstorming Session',
-          description: 'Experiments, user retention loops, viral mechanisms, and quick wins.',
-          wallpaper: 'charcoal'
-        },
-        sections: [
-          {
-            id: 'sec-ideas',
-            title: 'Ideation & Hypotheses',
-            cards: [
-              {
-                id: 'card-growth-1',
-                subject: '1-Click Board Templates Sharing',
-                title: '1-Click Board Templates Sharing',
-                body: '<p>Allow teachers and creators to export an entire board structure with 1-click clone link.</p>',
-                color: 'default',
-                pinned: false,
-                reactions: 7,
-                hasReacted: false,
-                attachment: null
-              }
-            ]
-          },
-          {
-            id: 'sec-testing',
-            title: 'In Progress Testing',
-            cards: []
-          },
-          {
-            id: 'sec-validated',
-            title: 'Validated Winners',
-            cards: [
-              {
-                id: 'card-growth-2',
-                subject: 'Instant Guest Post Composer',
-                title: 'Instant Guest Post Composer',
-                body: '<p>Lowered friction for student contributions resulted in 3.4x higher post creation velocity.</p>',
-                color: 'default',
-                pinned: false,
-                reactions: 22,
-                hasReacted: false,
-                attachment: null
-              }
-            ]
-          },
-          {
-            id: 'sec-lessons',
-            title: 'Lessons & Killed',
-            cards: []
-          }
-        ]
-      };
-    }
-
-    const boards = this.backend.getLocalBoards();
-    const boardMeta = boards.find(b => b.id === boardId);
     return {
       board: {
-        title: boardMeta?.title || 'New Padles',
+        id: boardId,
+        title: 'Untitled Board',
         description: '',
-        wallpaper: boardMeta?.wallpaper || 'aurora'
+        wallpaper: 'aurora'
       },
       sections: [
         { id: `sec-${Date.now()}`, title: 'Section 1', cards: [] }
       ],
-      drafts: []
+      drafts: [],
+      customFields: []
     };
   }
 
@@ -9404,10 +9120,35 @@ class PadlesShelfApp {
     if (this.sidebarAvatarImg) this.sidebarAvatarImg.src = user.avatar || 'https://padlet.net/identicons/6461510121x24.png';
     if (this.dashboardAvatarImg) this.dashboardAvatarImg.src = user.avatar || 'https://padlet.net/identicons/6461510121x24.png';
     if (this.sidebarUserName) this.sidebarUserName.textContent = user.name || 'Salman Madani';
+    if (this.sidebarUserName) this.sidebarUserName.textContent = (user.name && !user.isGuest) ? user.name : 'Guest';
+  }
+
+  resetBoardUIState() {
+    this.closeAllPopovers();
+    this.activeDraftId = null;
+    this.editingCardId = null;
+    if (this.postModal) {
+      this.postModal.hidden = true;
+      this.postModal.classList.remove('is-open');
+    }
+    if (this.editPostModalOverlay) {
+      this.editPostModalOverlay.hidden = true;
+    }
+    if (this.composerCardWrapper && this.composerCard && !this.composerCardWrapper.contains(this.composerCard)) {
+      this.composerCardWrapper.appendChild(this.composerCard);
+    }
+    if (this.composerCardWrapper) {
+      this.composerCardWrapper.hidden = true;
+    }
   }
 
   showDashboard(tab = 'recents', pushHistory = true) {
+    if (!this.isUserLoggedIn()) {
+      this.openAuthStandalone('login');
+      return;
+    }
     if (!this.dashboardView) return;
+    this.resetBoardUIState();
     if (this.landingView) this.landingView.hidden = true;
     if (this.authStandaloneView) this.authStandaloneView.hidden = true;
     this.dashboardView.hidden = false;
@@ -9418,12 +9159,59 @@ class PadlesShelfApp {
 
     this.setDashboardTab(tab);
     if (pushHistory) {
-      history.pushState({ view: 'dashboard', tab }, '', '?view=dashboard' + (tab !== 'recents' ? '&tab=' + tab : ''));
+      history.pushState({ view: 'dashboard', tab }, '', '/?view=dashboard' + (tab !== 'recents' ? '&tab=' + tab : ''));
     }
     document.title = 'Dashboard — Padles';
   }
 
-  openBoard(boardId, pushHistory = true) {
+  slugifyUrlPart(str, fallback = 'board', maxLen = 48) {
+    if (typeof str !== 'string') return fallback;
+    const cleaned = str
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, maxLen)
+      .replace(/-+$/g, '');
+    return cleaned || fallback;
+  }
+
+  buildBoardUrl(boardId, title = '', author = '') {
+    const rawAuthor = (author || '').split('•')[0].trim()
+      || this.backend?.currentUser?.name
+      || (this.backend?.currentUser?.email ? this.backend.currentUser.email.split('@')[0] : '')
+      || 'padles';
+    const username = this.slugifyUrlPart(rawAuthor, 'padles', 28);
+    const titleSlug = this.slugifyUrlPart(title, 'board', 48);
+
+    if (boardId === 'board-default-physics') {
+      return `/${username}/${titleSlug}-default`;
+    }
+    if (typeof boardId === 'string' && boardId.startsWith('board_')) {
+      const shortId = boardId.slice(6);
+      return `/${username}/${titleSlug}-${shortId}`;
+    }
+    return `/${username}/${titleSlug}-${boardId}`;
+  }
+
+  parseBoardIdFromPath(pathname = window.location.pathname) {
+    if (!pathname || pathname === '/') return null;
+    const segments = pathname.split('/').filter(Boolean);
+    if (segments.length !== 2) return null;
+    const reserved = new Set(['upload', 'src', 'workers', 'assets', 'supabase']);
+    if (reserved.has(segments[0].toLowerCase())) return null;
+
+    const slugPart = segments[1];
+    const lastDash = slugPart.lastIndexOf('-');
+    const token = lastDash >= 0 ? slugPart.slice(lastDash + 1) : slugPart;
+    if (!token) return null;
+    if (token === 'default') return 'board-default-physics';
+    if (/^[a-z0-9]{5,12}$/i.test(token)) return `board_${token}`;
+    return token;
+  }
+
+  async openBoard(boardId, pushHistory = true) {
+    this.resetBoardUIState();
     if (this.landingView) this.landingView.hidden = true;
     if (this.dashboardView) this.dashboardView.hidden = true;
     if (this.authStandaloneView) this.authStandaloneView.hidden = true;
@@ -9432,43 +9220,46 @@ class PadlesShelfApp {
     if (this.boardContainer) this.boardContainer.style.display = '';
     if (this.floatingPostContainer) this.floatingPostContainer.style.display = '';
     if (pushHistory) {
-      history.pushState({ view: 'board', boardId }, '', '?board=' + boardId);
-    }
-
-    // Save previous active board
-    if (this.currentBoardId && this.state) {
-      try {
-        localStorage.setItem(this.storageKey, JSON.stringify(this.state));
-      } catch (_) {}
+      const initialUrl = this.buildBoardUrl(boardId, '', '');
+      history.pushState({ view: 'board', boardId }, '', initialUrl);
     }
 
     this.currentBoardId = boardId;
-    this.storageKey = boardId === 'board-default-physics' ? 'padles_board_exact_v1' : (`padles_board_${boardId}`);
+    const savedDrafts = this.loadSavedDrafts(boardId);
+    this.state = {
+      board: { id: boardId, title: 'Loading...', wallpaper: 'aurora' },
+      sections: [],
+      drafts: savedDrafts,
+      customFields: [],
+      settings: {}
+    };
+    this.renderDraftsDock();
 
+    if (this.sectionsTrack) {
+      this.sectionsTrack.innerHTML = '<div style="padding: 40px 24px; color: rgba(255,255,255,0.75); font-size: 15px; font-weight: 500;">Loading board...</div>';
+    }
+    if (this.boardTitle) {
+      this.boardTitle.textContent = 'Loading...';
+    }
+
+    let loadedFromCloud = false;
     if (this.backend) {
       this.backend.activeBoardId = boardId;
       if (this.backend.isConnected) {
         if (this.backend.recordBoardVisit) this.backend.recordBoardVisit(boardId);
         if (this.backend.subscribeToRealtime) this.backend.subscribeToRealtime(boardId);
-        this.syncFromCloud(boardId);
+        loadedFromCloud = await this.syncFromCloud(boardId);
+      } else {
+        this.showToast('Supabase backend not connected.');
       }
     }
 
-    let loadedState = null;
-    try {
-      const stored = localStorage.getItem(this.storageKey);
-      if (stored) loadedState = JSON.parse(stored);
-    } catch (_) {}
-
-    if (!loadedState) {
-      loadedState = this.getInitialBoardState(boardId);
-      try {
-        localStorage.setItem(this.storageKey, JSON.stringify(loadedState));
-      } catch (_) {}
+    if (!loadedFromCloud) {
+      const fallbackState = this.getInitialBoardState(boardId);
+      fallbackState.drafts = savedDrafts;
+      this.state = fallbackState;
+      this.renderBoard();
     }
-
-    this.state = loadedState;
-    if (!this.state.drafts) this.state.drafts = [];
 
     // Apply Wallpaper Theme
     const wallpaper = this.state.board?.wallpaper || 'aurora';
@@ -9483,17 +9274,16 @@ class PadlesShelfApp {
       document.body.classList.add('aurora-theme');
     }
 
-    // Update Title and Re-render Board
-    if (this.boardTitle && this.state.board?.title) {
-      this.boardTitle.textContent = this.state.board.title;
+    // Update Title & clean Padlet-style URL
+    const finalTitle = this.state.board?.title || this.state.title || 'Board';
+    const finalAuthor = this.state.boardAuthor || this.state.author || '';
+    if (this.boardTitle) {
+      this.boardTitle.textContent = finalTitle;
     }
-    document.title = `${this.state.board?.title || 'Board'} — Padles`;
-    this.renderBoard();
-
-    // Update URL
-    const url = boardId === 'board-default-physics' ? '/' : `?board=${boardId}`;
-    history.pushState(null, '', url);
-    this.showToast(`Loaded "${this.state.board?.title || 'Board'}"`);
+    document.title = `${finalTitle} — Padles`;
+    const prettyUrl = this.buildBoardUrl(boardId, finalTitle, finalAuthor);
+    history.replaceState({ view: 'board', boardId }, '', prettyUrl);
+    this.showToast(`Loaded "${finalTitle}"`);
   }
 
   setDashboardTab(tab) {
@@ -9590,6 +9380,7 @@ class PadlesShelfApp {
             <h3 class="wall-card-title">${this.escapeHtml(b.title)}</h3>
             <div class="wall-card-meta">
               <span>${this.escapeHtml(b.author || 'Salman Madani')}</span>
+              <span>${this.escapeHtml(b.author || 'Anonymous')}</span>
               <span class="wall-card-meta-dot">•</span>
               <time>${timeAgo}</time>
             </div>
@@ -9733,16 +9524,13 @@ class PadlesShelfApp {
         const href = link.getAttribute('href');
         if (href === '#arcade') {
           e.preventDefault();
-          this.showToast('Arcade activities coming soon!');
+          this.showToast('Arcade is under construction 🚧');
         } else if (href === '#templates') {
           e.preventDefault();
-          this.showDashboard('shared');
-        } else if (href === '#subscriptions') {
-          e.preventDefault();
-          this.showToast('Padles subscriptions: Neon (Free), Gold, Platinum');
+          this.showToast('Templates are under construction 🚧');
         } else if (href === '#education') {
           e.preventDefault();
-          this.showToast('Padles for Education — Classroom & School deployments');
+          this.showToast('Education page is under construction 🚧');
         }
       });
     });
@@ -9796,6 +9584,7 @@ class PadlesShelfApp {
     const urlParams = new URLSearchParams(window.location.search);
     const viewParam = urlParams.get('view');
     const boardParam = urlParams.get('board');
+    const pathBoardId = this.parseBoardIdFromPath(window.location.pathname);
     const tabParam = urlParams.get('tab') || 'recents';
 
     if (viewParam === 'landing') {
@@ -9804,8 +9593,8 @@ class PadlesShelfApp {
       this.showDashboard(tabParam, false);
     } else if (viewParam === 'login' || viewParam === 'signup') {
       this.openAuthStandalone(viewParam, false);
-    } else if (boardParam) {
-      this.openBoard(boardParam, false);
+    } else if (boardParam || pathBoardId) {
+      this.openBoard(boardParam || pathBoardId, false);
     } else {
       // Root / or index.html without search query
       const isAuthed = this.backend && this.backend.isAuthenticated();
@@ -9821,6 +9610,7 @@ class PadlesShelfApp {
     const urlParams = new URLSearchParams(window.location.search);
     const viewParam = urlParams.get('view');
     const boardParam = urlParams.get('board');
+    const pathBoardId = this.parseBoardIdFromPath(window.location.pathname);
     const tabParam = urlParams.get('tab') || 'recents';
 
     if (viewParam === 'landing') {
@@ -9829,8 +9619,8 @@ class PadlesShelfApp {
       this.showDashboard(tabParam, false);
     } else if (viewParam === 'login' || viewParam === 'signup') {
       this.openAuthStandalone(viewParam, false);
-    } else if (boardParam) {
-      this.openBoard(boardParam, false);
+    } else if (boardParam || pathBoardId) {
+      this.openBoard(boardParam || pathBoardId, false);
     } else {
       const isAuthed = this.backend && this.backend.isAuthenticated();
       if (isAuthed) {
@@ -9921,7 +9711,28 @@ class PadlesShelfApp {
           this.showToast('Restored padles');
           this.renderDashboardBoards();
         } else if (action === 'delete') {
+          if (!this.requireAuth('delete boards')) return;
           if (confirm(`Permanently delete "${board.title}"? This cannot be undone.`)) {
+            if (window.padlesR2 && this.backend && this.backend.loadBoard) {
+              try {
+                const boardData = await this.backend.loadBoard(board.id);
+                const auth = this.getR2AuthContext ? this.getR2AuthContext() : {};
+                if (boardData && Array.isArray(boardData.sections) && auth.authToken) {
+                  const mediaDeletions = [];
+                  boardData.sections.forEach(sec => {
+                    (sec.cards || []).forEach(c => {
+                      const att = c.attachment;
+                      if (att && (att.key || att.url)) {
+                        mediaDeletions.push(window.padlesR2.deleteMedia(att.key || att.url, { authToken: auth.authToken }));
+                      }
+                    });
+                  });
+                  await Promise.allSettled(mediaDeletions);
+                }
+              } catch (err) {
+                console.warn('[PadlesR2] Board media cleanup warning:', err);
+              }
+            }
             await this.backend.deleteBoardPermanently(board.id);
             this.showToast('Permanently deleted');
             this.renderDashboardBoards();
@@ -9945,30 +9756,14 @@ class PadlesShelfApp {
   }
 
   formatTimeAgo(dateStr) {
-    if (!dateStr) return 'just now';
-    const diff = Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000);
-    if (diff < 60) return 'just now';
-    if (diff < 3600) return `${Math.floor(diff / 60)}m`;
-    if (diff < 86400) return `${Math.floor(diff / 3600)}h`;
-    if (diff < 86400 * 7) return `${Math.floor(diff / 86400)}d`;
-    if (diff < 86400 * 30) return `${Math.floor(diff / (86400 * 7))}w`;
-    return `${Math.floor(diff / (86400 * 30))}mo`;
+    return formatTimeAgo(dateStr);
   }
 
   escapeHtml(str) {
-    if (!str) return '';
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;');
+    return escapeHtml(str);
+  }
+
+  sanitizeUrl(url, fallback = '') {
+    return sanitizeUrl(url, fallback);
   }
 }
-
-// Start app
-document.addEventListener('DOMContentLoaded', () => {
-  window.app = new PadlesShelfApp();
-  window.padlesShelfApp = window.app;
-  window.padlesApp = window.app;
-});

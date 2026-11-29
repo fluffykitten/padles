@@ -38,10 +38,11 @@ class PadlesSupabaseService {
     } catch (_) {}
     return {
       id: this.getOrCreateUserId(),
-      name: 'Salman Madani',
+      name: 'Guest',
       email: '',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
+      avatar: 'https://padlet.net/identicons/6461510121x24.png',
       color: '#ff1f6d',
+      role: 'guest',
       isGuest: true
     };
   }
@@ -67,88 +68,32 @@ class PadlesSupabaseService {
     return id;
   }
 
-  parseEnvText(content) {
-    const env = {};
-    if (!content) return env;
-    const lines = content.split(/\r?\n/);
-    for (let line of lines) {
-      line = line.trim();
-      if (!line || line.startsWith('#')) continue;
-      const eqIdx = line.indexOf('=');
-      if (eqIdx !== -1) {
-        const key = line.substring(0, eqIdx).trim();
-        let val = line.substring(eqIdx + 1).trim();
-        if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-          val = val.substring(1, val.length - 1);
-        }
-        env[key] = val;
-      }
-    }
-    return env;
-  }
-
-  async loadEnvFile() {
-    const filesToTry = ['env.local', '.env.local', 'env', '.env'];
-    for (const filename of filesToTry) {
-      try {
-        const resp = await fetch(filename, { cache: 'no-cache' });
-        if (resp.ok) {
-          const text = await resp.text();
-          const parsed = this.parseEnvText(text);
-          const url = (parsed.SUPABASE_URL || parsed.VITE_SUPABASE_URL || parsed.NEXT_PUBLIC_SUPABASE_URL || '').trim();
-          const key = (parsed.SUPABASE_ANON_KEY || parsed.VITE_SUPABASE_ANON_KEY || parsed.NEXT_PUBLIC_SUPABASE_ANON_KEY || parsed.SUPABASE_KEY || '').trim();
-          const boardId = (parsed.SUPABASE_BOARD_ID || parsed.BOARD_ID || '').trim();
-
-          if (url && key) {
-            console.log(`[PadlesBackend] Loaded configuration from ${filename}`);
-            return {
-              url,
-              anonKey: key,
-              boardId: boardId || 'board-default-physics',
-              filename
-            };
-          }
-        }
-      } catch (err) {
-        // Fetch failed (e.g. file:// or 404), skip to next candidate
-      }
-    }
-    return null;
-  }
-
   async initCredentials() {
-    // 1. Try env.local / .env.local first
-    try {
-      const envConfig = await this.loadEnvFile();
-      if (envConfig && envConfig.url && envConfig.anonKey) {
-        this.envConfig = envConfig;
-        this.envSource = envConfig.filename;
-        const urlBoard = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('board') : null;
-        if (urlBoard) {
-          this.activeBoardId = urlBoard;
-        } else if (!this.activeBoardId || this.activeBoardId === 'board-default-physics') {
-          this.activeBoardId = envConfig.boardId || this.activeBoardId;
-        }
-        const initialized = this.initClient(envConfig.url, envConfig.anonKey);
-        if (initialized) {
-          this.isConnected = true;
-          this.notifyStatus(true, `Connected via ${envConfig.filename}`);
-          await this.subscribeToRealtime();
-          return;
-        }
-      }
-    } catch (e) {
-      console.warn('[PadlesBackend] Could not load env file:', e);
-    }
-
-    // 2. Check config from window or localStorage
     const savedUrl = localStorage.getItem('padles_supabase_url');
     const savedKey = localStorage.getItem('padles_supabase_anon_key');
-    const configUrl = window.PADLES_SUPABASE_CONFIG?.url;
-    const configKey = window.PADLES_SUPABASE_CONFIG?.anonKey;
+    const runtimeConfig = window.PADLES_SUPABASE_CONFIG || {};
+    const configUrl = runtimeConfig.url;
+    const configKey = runtimeConfig.anonKey;
+    const configBoardId = runtimeConfig.boardId;
 
     const url = (savedUrl || configUrl || '').trim();
     const key = (savedKey || configKey || '').trim();
+
+    if (configUrl && configKey) {
+      this.envConfig = {
+        url: configUrl.trim(),
+        anonKey: configKey.trim(),
+        boardId: (configBoardId || 'board-default-physics').trim()
+      };
+      this.envSource = 'runtime config';
+    }
+
+    const urlBoard = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('board') : null;
+    if (urlBoard) {
+      this.activeBoardId = urlBoard;
+    } else if ((!this.activeBoardId || this.activeBoardId === 'board-default-physics') && configBoardId) {
+      this.activeBoardId = configBoardId.trim();
+    }
 
     if (url && key && window.supabase) {
       const initialized = this.initClient(url, key);
@@ -160,7 +105,7 @@ class PadlesSupabaseService {
       }
     }
 
-    this.notifyStatus(false, 'Local Storage (Not Connected)');
+    this.notifyStatus(false, 'Supabase Not Configured');
   }
 
   initClient(url, anonKey) {
@@ -409,18 +354,26 @@ class PadlesSupabaseService {
         };
       });
 
+      const resolvedTitle = boardData ? boardData.title : 'Untitled Board';
+      const resolvedSettings = (boardData && boardData.settings && typeof boardData.settings === 'object')
+        ? { ...boardData.settings, title: boardData.settings.title || resolvedTitle }
+        : { title: resolvedTitle, wallpaper: 'aurora' };
+
       return {
         id: boardData ? boardData.id : boardId,
-        title: boardData ? boardData.title : 'Physics Audio Reflections: I see, I think, I wonder',
-        author: boardData ? (boardData.author_display_name || 'Salman Madani • 6d') : 'Salman Madani • 6d',
+        title: resolvedTitle,
+        author: boardData ? (boardData.author_display_name || 'Anonymous') : 'Anonymous',
         board: {
-          title: boardData ? boardData.title : 'Physics Audio Reflections: I see, I think, I wonder',
+          id: boardData ? boardData.id : boardId,
+          author_id: boardData ? boardData.author_id : null,
+          title: resolvedTitle,
           description: boardData ? (boardData.description || '') : '',
-          wallpaper: boardData ? (boardData.wallpaper || 'aurora') : 'aurora',
+          wallpaper: resolvedSettings.wallpaper || (boardData ? (boardData.wallpaper || 'aurora') : 'aurora'),
           format: boardData ? (boardData.format || 'shelf') : 'shelf'
         },
-        boardTitle: boardData ? boardData.title : 'Physics Audio Reflections: I see, I think, I wonder',
-        boardAuthor: boardData ? (boardData.author_display_name || 'Salman Madani • 6d') : 'Salman Madani • 6d',
+        boardTitle: resolvedTitle,
+        boardAuthor: boardData ? (boardData.author_display_name || 'Anonymous') : 'Anonymous',
+        settings: resolvedSettings,
         sections: sections,
         drafts: []
       };
@@ -650,8 +603,8 @@ class PadlesSupabaseService {
     // 1. Upsert Board
     const boardPayload = {
       id: boardId,
-      title: localState.title || 'Physics Audio Reflections',
-      author_display_name: localState.author || 'Salman Madani • 6d',
+      title: localState.title || 'Untitled Board',
+      author_display_name: localState.author || 'Anonymous',
       is_public: true
     };
     const validUserId = this.getValidAuthUserId();
@@ -710,14 +663,19 @@ class PadlesSupabaseService {
   // ==========================================================================
 
   async updateBoardSettings(settings, boardId = this.activeBoardId) {
-    if (!this.client || !this.isConnected) return false;
+    if (!this.client || !this.isConnected || !settings || !boardId) return false;
 
     try {
-      // Upsert/update board metadata
       const updatePayload = {
-        title: settings.title || 'Physics Audio Reflections'
+        settings: settings
       };
-      
+      if (typeof settings.title === 'string' && settings.title.trim().length > 0) {
+        updatePayload.title = settings.title.trim();
+      }
+      if (typeof settings.description === 'string') {
+        updatePayload.description = settings.description;
+      }
+
       const { error } = await this.client
         .from('boards')
         .update(updatePayload)
@@ -725,6 +683,7 @@ class PadlesSupabaseService {
 
       if (error) {
         console.warn('[Supabase] updateBoardSettings note:', error.message);
+        return false;
       }
       return true;
     } catch (err) {
@@ -745,7 +704,7 @@ class PadlesSupabaseService {
       if (session && session.user) {
         const user = session.user;
         const profile = await this.getProfile(user.id);
-        const name = profile?.full_name || user.user_metadata?.full_name || user.email?.split('@')[0] || 'Salman Madani';
+        const name = profile?.full_name || user.user_metadata?.full_name || user.email?.split('@')[0] || 'User';
         const avatar = profile?.avatar_url || user.user_metadata?.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces';
         
         this.currentUser = {
@@ -754,6 +713,7 @@ class PadlesSupabaseService {
           email: user.email,
           avatar: avatar,
           color: '#ff1f6d',
+          role: profile?.role || 'user',
           isGuest: false,
           session: session
         };
@@ -765,6 +725,7 @@ class PadlesSupabaseService {
           email: '',
           avatar: 'https://padlet.net/identicons/6461510121x24.png',
           color: '#ff1f6d',
+          role: 'guest',
           isGuest: true
         };
         localStorage.removeItem('padles_auth_user');
@@ -777,7 +738,7 @@ class PadlesSupabaseService {
       if (session && session.user) {
         const user = session.user;
         const profile = await this.getProfile(user.id);
-        const name = profile?.full_name || user.user_metadata?.full_name || user.email?.split('@')[0] || 'Salman Madani';
+        const name = profile?.full_name || user.user_metadata?.full_name || user.email?.split('@')[0] || 'User';
         const avatar = profile?.avatar_url || user.user_metadata?.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces';
         this.currentUser = {
           id: user.id,
@@ -785,6 +746,7 @@ class PadlesSupabaseService {
           email: user.email,
           avatar: avatar,
           color: '#ff1f6d',
+          role: profile?.role || 'user',
           isGuest: false,
           session: session
         };
@@ -792,6 +754,10 @@ class PadlesSupabaseService {
         this.notifyAuthState(this.currentUser, session);
       }
     });
+  }
+
+  isAdmin() {
+    return Boolean(this.currentUser && !this.currentUser.isGuest && this.currentUser.role === 'admin');
   }
 
   getAccessToken() {
@@ -826,6 +792,7 @@ class PadlesSupabaseService {
           email,
           password,
           options: {
+            emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined,
             data: {
               full_name: fullName || email.split('@')[0],
               username: (email.split('@')[0] + '_' + Math.random().toString(36).substring(2, 6)).toLowerCase()
@@ -833,6 +800,16 @@ class PadlesSupabaseService {
           }
         });
         if (error) throw error;
+
+        if (data?.user && !data?.session) {
+          return {
+            success: true,
+            needsEmailConfirmation: true,
+            email,
+            message: 'Check your inbox to verify your email address.'
+          };
+        }
+
         const name = fullName || data.user?.user_metadata?.full_name || email.split('@')[0];
         this.currentUser = {
           id: data.user?.id || ('user_' + Math.random().toString(36).substring(2, 10)),
@@ -840,6 +817,7 @@ class PadlesSupabaseService {
           email: email,
           avatar: data.user?.user_metadata?.avatar_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=64&h=64&fit=crop&crop=faces',
           color: '#ff1f6d',
+          role: 'user',
           isGuest: false,
           session: data.session
         };
@@ -848,15 +826,30 @@ class PadlesSupabaseService {
         return { success: true, user: this.currentUser, session: data.session };
       } catch (err) {
         console.warn('Supabase signUp notice:', err.message);
-        if (err.message && (err.message.toLowerCase().includes('rate limit') || err.message.toLowerCase().includes('not configured'))) {
-          return this.createLocalSession(email, fullName);
-        }
-        return { success: false, error: err.message };
+        return { success: false, error: err.message || 'Sign-up failed.' };
       }
     }
 
-    // Local / Offline mode fallback simulation
-    return this.createLocalSession(email, fullName);
+    return { success: false, error: 'Supabase backend is not connected.' };
+  }
+
+  async resendVerificationEmail(email) {
+    if (!this.client || !this.isConnected || !email) {
+      return { success: false, error: 'Backend not connected.' };
+    }
+    try {
+      const { error } = await this.client.auth.resend({
+        type: 'signup',
+        email,
+        options: {
+          emailRedirectTo: typeof window !== 'undefined' ? window.location.origin : undefined
+        }
+      });
+      if (error) throw error;
+      return { success: true };
+    } catch (err) {
+      return { success: false, error: err.message || 'Could not resend email.' };
+    }
   }
 
   async signIn(email, password) {
@@ -883,23 +876,11 @@ class PadlesSupabaseService {
         return { success: true, user: this.currentUser, session: data.session };
       } catch (err) {
         console.warn('Supabase signIn notice:', err.message);
-        try {
-          const saved = JSON.parse(localStorage.getItem('padles_auth_user') || 'null');
-          if (saved && saved.email === email) {
-            this.currentUser = saved;
-            this.notifyAuthState(this.currentUser, null);
-            return { success: true, user: this.currentUser, isLocal: true };
-          }
-        } catch (e) {}
-        if (email.endsWith('@padles.dev') || email.includes('test')) {
-          return this.createLocalSession(email, email.split('@')[0]);
-        }
-        return { success: false, error: err.message };
+        return { success: false, error: err.message || 'Invalid login credentials.' };
       }
     }
 
-    // Local / Offline mode fallback simulation
-    return this.createLocalSession(email, email.split('@')[0]);
+    return { success: false, error: 'Supabase backend is not connected.' };
   }
 
   async signInWithOtp(email) {
@@ -990,64 +971,7 @@ class PadlesSupabaseService {
   // ==========================================================================
 
   getSeedBoards() {
-    return [
-      {
-        id: 'board-default-physics',
-        title: 'Physics Audio Reflections: I see, I think, I wonder',
-        format: 'shelf',
-        wallpaper: 'aurora',
-        thumbnail_url: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&auto=format&fit=crop&q=80',
-        author: 'Salman Madani',
-        updated_at: new Date(Date.now() - 3600000 * 8).toISOString(), // 8 hours ago
-        is_bookmarked: true,
-        is_trashed: false,
-        trashed_at: null,
-        is_shared: false,
-        folder: 'Physics Lab'
-      },
-      {
-        id: 'board-burrito-map',
-        title: 'San Francisco Burrito Map',
-        format: 'wall',
-        wallpaper: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80',
-        thumbnail_url: 'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=600&auto=format&fit=crop&q=80',
-        author: 'Salman Madani',
-        updated_at: new Date(Date.now() - 86400000 * 1).toISOString(), // 1 day ago
-        is_bookmarked: false,
-        is_trashed: false,
-        trashed_at: null,
-        is_shared: true,
-        folder: 'Personal'
-      },
-      {
-        id: 'board-travel-itinerary',
-        title: 'Travel Itinerary: Tokyo & Kyoto',
-        format: 'shelf',
-        wallpaper: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=600&auto=format&fit=crop&q=80',
-        thumbnail_url: 'https://images.unsplash.com/photo-1503899036084-c55cdd92da26?w=600&auto=format&fit=crop&q=80',
-        author: 'Salman Madani',
-        updated_at: new Date(Date.now() - 86400000 * 2).toISOString(), // 2 days ago
-        is_bookmarked: true,
-        is_trashed: false,
-        trashed_at: null,
-        is_shared: false,
-        folder: 'Travel'
-      },
-      {
-        id: 'board-growth-brainstorm',
-        title: 'Growth Brainstorming Session',
-        format: 'stream',
-        wallpaper: 'oceanic',
-        thumbnail_url: 'https://images.unsplash.com/photo-1531403009284-440f080d1e12?w=600&auto=format&fit=crop&q=80',
-        author: 'Gallery Community',
-        updated_at: new Date(Date.now() - 86400000 * 7).toISOString(), // 1 week ago
-        is_bookmarked: false,
-        is_trashed: false,
-        trashed_at: null,
-        is_shared: true,
-        folder: 'Project Blueprints'
-      }
-    ];
+    return [];
   }
 
   getLocalBoardsKey(overrideUserId = null) {
@@ -1056,21 +980,7 @@ class PadlesSupabaseService {
   }
 
   getLocalBoards() {
-    const key = this.getLocalBoardsKey();
-    try {
-      const stored = localStorage.getItem(key);
-      if (stored !== null) {
-        const parsed = JSON.parse(stored);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
-        }
-      }
-    } catch (_) {}
-
-    // If no boards saved yet, initialize with authentic seed boards
-    const seeds = this.getSeedBoards();
-    try { localStorage.setItem(key, JSON.stringify(seeds)); } catch (_) {}
-    return seeds;
+    return [];
   }
 
   saveLocalBoards(boards) {
@@ -1191,22 +1101,11 @@ class PadlesSupabaseService {
           }));
         }
       } catch (err) {
-        console.warn('Supabase listBoards fallback to local:', err);
-        boards = this.getLocalBoards();
+        console.warn('Supabase listBoards error:', err);
+        boards = [];
       }
-    } else {
-      // Offline / unauthenticated guest mode
-      boards = this.getLocalBoards();
-      if (filter === 'trash') {
-        boards = boards.filter(b => b.is_trashed);
-      } else {
-        boards = boards.filter(b => !b.is_trashed);
-        if (filter === 'bookmarks') {
-          boards = boards.filter(b => b.is_bookmarked);
-        } else if (filter === 'shared') {
-          boards = boards.filter(b => b.is_shared);
-        }
-      }
+    } else if (!this.client || !this.isConnected) {
+      boards = [];
     }
 
     // Apply Search Query
@@ -1384,16 +1283,6 @@ class PadlesSupabaseService {
 
     boards.unshift(newBoard);
     this.saveLocalBoards(boards);
-
-    try {
-      const sourceKey = boardId === 'board-default-physics' ? 'padles_board_exact_v1' : `padles_board_${boardId}`;
-      const savedData = localStorage.getItem(sourceKey);
-      if (savedData) {
-        const parsed = JSON.parse(savedData);
-        parsed.board = { ...parsed.board, id: newId, title: newBoard.title };
-        localStorage.setItem(`padles_board_${newId}`, JSON.stringify(parsed));
-      }
-    } catch (_) {}
 
     return newBoard;
   }

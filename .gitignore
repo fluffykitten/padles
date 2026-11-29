@@ -13,6 +13,7 @@ scratch/
 
 # Node dependencies & logs
 node_modules/
+.wrangler/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*

@@ -1,0 +1,15 @@
+.env
+.env.*
+env
+env.local
+.git
+.gitignore
+.agents
+docs
+scratch
+supabase
+workers
+wrangler.jsonc
+AGENTS.md
+README.md
+start-edge-debug.bat

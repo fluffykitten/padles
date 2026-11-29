@@ -26,7 +26,8 @@
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024; // 100 MB
 const BLOCKED_EXTENSIONS = new Set([
-  'exe', 'bat', 'cmd', 'sh', 'php', 'cgi', 'jar', 'app', 'vbs', 'scr', 'msi', 'com'
+  'exe', 'bat', 'cmd', 'sh', 'php', 'cgi', 'jar', 'app', 'vbs', 'scr', 'msi', 'com',
+  'html', 'htm', 'xhtml', 'shtml', 'js', 'mjs'
 ]);
 
 async function verifySupabaseUser(request, env) {
@@ -118,9 +119,48 @@ export default {
 
     const url = new URL(request.url);
 
+    // 0. GET /config.js: Public runtime config from Worker env bindings
+    if (request.method === 'GET' && url.pathname === '/config.js') {
+      const supabaseConfig = {
+        url: env.SUPABASE_URL || '',
+        anonKey: env.SUPABASE_ANON_KEY || '',
+        boardId: env.DEFAULT_BOARD_ID || 'board-default-physics'
+      };
+      const r2Config = {
+        uploadEndpoint: env.R2_UPLOAD_ENDPOINT || url.origin,
+        publicCdnBase: env.PUBLIC_CDN_BASE || ''
+      };
+      const jsBody =
+        `window.PADLES_SUPABASE_CONFIG = ${JSON.stringify(supabaseConfig)};\n` +
+        `window.PADLES_R2_CONFIG = ${JSON.stringify(r2Config)};\n`;
+      return new Response(jsBody, {
+        status: 200,
+        headers: {
+          ...corsHeaders,
+          'Content-Type': 'application/javascript; charset=utf-8',
+          'Cache-Control': 'no-store'
+        }
+      });
+    }
+
     // 1. POST / or POST /upload: Request upload URL / presign
     if (request.method === 'POST') {
       try {
+        if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+          return new Response(JSON.stringify({ error: 'Server auth configuration missing.' }), {
+            status: 500,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const { isAuthenticated, user } = await verifySupabaseUser(request, env);
+        if (!isAuthenticated || !user?.id) {
+          return new Response(JSON.stringify({ error: 'Unauthorized: Valid Supabase session required.' }), {
+            status: 401,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
+
         const contentType = request.headers.get('content-type') || '';
         if (!contentType.includes('application/json')) {
           return new Response(JSON.stringify({ error: 'Expected application/json' }), { status: 400, headers: corsHeaders });
@@ -131,7 +171,7 @@ export default {
         const cleanName = rawFileName.replace(/[^a-zA-Z0-9._-]/g, '_');
         const ext = cleanName.includes('.') ? cleanName.split('.').pop().toLowerCase() : 'bin';
 
-        // Block dangerous executable extensions
+        // Block dangerous executable and active-content extensions
         if (BLOCKED_EXTENSIONS.has(ext)) {
           return new Response(JSON.stringify({ error: `File type .${ext} is not permitted.` }), { status: 400, headers: corsHeaders });
         }
@@ -141,23 +181,8 @@ export default {
           return new Response(JSON.stringify({ error: `File size exceeds the 100MB limit.` }), { status: 413, headers: corsHeaders });
         }
 
-        // Verify user identity strictly via Supabase JWT
-        const { isAuthenticated, user } = await verifySupabaseUser(request, env);
-        let resolvedUserId = 'guest';
-
-        if (isAuthenticated && user?.id) {
-          resolvedUserId = user.id;
-        }
-
+        const resolvedUserId = user.id;
         const category = body.category || 'board';
-
-        // Avatars strictly require authentication
-        if (category === 'avatar' && !isAuthenticated) {
-          return new Response(JSON.stringify({ error: 'Unauthorized: You must be logged in to upload an avatar.' }), {
-            status: 401,
-            headers: corsHeaders
-          });
-        }
 
         const boardId = (body.boardId || 'board-default-physics').replace(/[^a-zA-Z0-9_-]/g, '_');
         const timestamp = Date.now();
@@ -196,6 +221,21 @@ export default {
     // 2. PUT /upload/:key: Binary stream directly into R2 bucket
     if (request.method === 'PUT') {
       try {
+        if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+          return new Response(JSON.stringify({ error: 'Server auth configuration missing.' }), {
+            status: 500,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const { isAuthenticated, user } = await verifySupabaseUser(request, env);
+        if (!isAuthenticated || !user?.id) {
+          return new Response(JSON.stringify({ error: 'Unauthorized: Valid Supabase session required.' }), {
+            status: 401,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
+
         const key = decodeURIComponent(url.pathname.replace(/^\/upload\//, ''));
         if (!key) {
           return new Response(JSON.stringify({ error: 'Missing object key' }), { status: 400, headers: corsHeaders });
@@ -208,29 +248,43 @@ export default {
           return new Response(JSON.stringify({ error: `File type .${ext} is blocked.` }), { status: 400, headers: corsHeaders });
         }
 
-        // Check namespace ownership
+        // Strict namespace ownership enforcement
         const targetUserId = extractUserIdFromKey(key);
-        if (targetUserId && targetUserId !== 'guest' && !targetUserId.startsWith('guest_')) {
-          if (env.SUPABASE_URL && env.SUPABASE_ANON_KEY) {
-            const { isAuthenticated, user } = await verifySupabaseUser(request, env);
-            if (!isAuthenticated || !user || user.id !== targetUserId) {
-              return new Response(JSON.stringify({ error: 'Forbidden: You do not have permission to upload to this user storage path.' }), {
-                status: 403,
-                headers: corsHeaders
-              });
-            }
-          }
+        if (!targetUserId || targetUserId !== user.id) {
+          return new Response(JSON.stringify({ error: 'Forbidden: You do not have permission to upload to this storage path.' }), {
+            status: 403,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
         }
 
-        // Basic payload validation
-        const contentLength = parseInt(request.headers.get('content-length') || '0', 10);
-        if (contentLength > MAX_FILE_SIZE) {
+        // Fast-fail Content-Length header check
+        const rawContentLength = request.headers.get('content-length');
+        const declaredLength = rawContentLength !== null ? parseInt(rawContentLength, 10) : NaN;
+        if (!Number.isNaN(declaredLength) && declaredLength > MAX_FILE_SIZE) {
           return new Response(JSON.stringify({ error: 'Payload exceeds 100MB limit' }), { status: 413, headers: corsHeaders });
         }
 
         const contentType = request.headers.get('content-type') || 'application/octet-stream';
 
-        await env.BUCKET.put(key, request.body, {
+        // Enforce real byte limit on the incoming stream
+        let uploadBody = request.body;
+        if (request.body) {
+          let totalBytes = 0;
+          const byteLimitTransform = new TransformStream({
+            transform(chunk, controller) {
+              totalBytes += chunk.byteLength;
+              if (totalBytes > MAX_FILE_SIZE) {
+                const limitErr = new Error('PAYLOAD_TOO_LARGE');
+                controller.error(limitErr);
+                return;
+              }
+              controller.enqueue(chunk);
+            }
+          });
+          uploadBody = request.body.pipeThrough(byteLimitTransform);
+        }
+
+        await env.BUCKET.put(key, uploadBody, {
           httpMetadata: { contentType }
         });
 
@@ -243,6 +297,12 @@ export default {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' }
         });
       } catch (err) {
+        if (err && err.message === 'PAYLOAD_TOO_LARGE') {
+          return new Response(JSON.stringify({ error: 'Payload exceeds 100MB limit' }), {
+            status: 413,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
         return new Response(JSON.stringify({ error: err.message }), { status: 500, headers: corsHeaders });
       }
     }
@@ -250,28 +310,32 @@ export default {
     // 3. DELETE /upload/:key: Delete object from R2 bucket
     if (request.method === 'DELETE') {
       try {
+        if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+          return new Response(JSON.stringify({ error: 'Server auth configuration missing.' }), {
+            status: 500,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
+
+        const { isAuthenticated, user } = await verifySupabaseUser(request, env);
+        if (!isAuthenticated || !user?.id) {
+          return new Response(JSON.stringify({ error: 'Unauthorized: Valid Supabase session required.' }), {
+            status: 401,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
+        }
+
         const key = decodeURIComponent(url.pathname.replace(/^\/upload\//, ''));
         if (!key) {
           return new Response(JSON.stringify({ error: 'Missing object key' }), { status: 400, headers: corsHeaders });
         }
 
         const targetUserId = extractUserIdFromKey(key);
-        if (targetUserId && targetUserId !== 'guest' && !targetUserId.startsWith('guest_')) {
-          const { isAuthenticated, user } = await verifySupabaseUser(request, env);
-          if (!isAuthenticated || !user || user.id !== targetUserId) {
-            return new Response(JSON.stringify({ error: 'Forbidden: You do not own this media.' }), {
-              status: 403,
-              headers: corsHeaders
-            });
-          }
-        } else if (env.SUPABASE_URL && env.SUPABASE_ANON_KEY) {
-          const { isAuthenticated } = await verifySupabaseUser(request, env);
-          if (!isAuthenticated) {
-            return new Response(JSON.stringify({ error: 'Unauthorized: Authentication required to delete media.' }), {
-              status: 401,
-              headers: corsHeaders
-            });
-          }
+        if (!targetUserId || targetUserId !== user.id) {
+          return new Response(JSON.stringify({ error: 'Forbidden: You do not own this media.' }), {
+            status: 403,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+          });
         }
 
         await env.BUCKET.delete(key);
@@ -286,7 +350,7 @@ export default {
     }
 
     // 4. GET /upload/:key: Direct read proxy with XSS protections
-    if (request.method === 'GET') {
+    if (request.method === 'GET' && url.pathname.startsWith('/upload/')) {
       try {
         const key = decodeURIComponent(url.pathname.replace(/^\/upload\//, ''));
         const object = await env.BUCKET.get(key);
@@ -301,10 +365,16 @@ export default {
         headers.set('Cache-Control', 'public, max-age=31536000, immutable');
         headers.set('X-Content-Type-Options', 'nosniff');
 
-        const detectedType = headers.get('content-type') || '';
-        // Sandboxing for SVG to prevent Stored XSS
-        if (detectedType.includes('svg') || detectedType.includes('xml')) {
-          headers.set('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'");
+        const detectedType = (headers.get('content-type') || '').toLowerCase();
+        // Sandboxing active content types to prevent Stored XSS
+        if (
+          detectedType.includes('svg') ||
+          detectedType.includes('xml') ||
+          detectedType.includes('html') ||
+          detectedType.includes('javascript')
+        ) {
+          headers.set('Content-Security-Policy', "sandbox; default-src 'none'");
+          headers.set('Content-Disposition', 'attachment');
         }
 
         return new Response(object.body, { headers });
@@ -313,6 +383,39 @@ export default {
       }
     }
 
+    // 5. Fallback to Workers Static Assets for frontend files (with SPA fallback for clean board URLs)
+    if ((request.method === 'GET' || request.method === 'HEAD') && env.ASSETS) {
+      const assetRes = await env.ASSETS.fetch(request);
+      if (assetRes.status === 404 && request.method === 'GET' && !url.pathname.split('/').pop().includes('.')) {
+        const spaUrl = new URL('/index.html', url.origin);
+        return env.ASSETS.fetch(new Request(spaUrl.toString(), request));
+      }
+      return assetRes;
+    }
+
     return new Response('Method not allowed', { status: 405, headers: corsHeaders });
+  },
+
+  async scheduled(event, env, ctx) {
+    if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) {
+      console.log('[PadlesCron] Skipping Supabase keep-alive: SUPABASE_URL or SUPABASE_ANON_KEY not set.');
+      return;
+    }
+    const supabaseUrl = env.SUPABASE_URL.replace(/\/+$/, '');
+    const keepAlivePromise = fetch(`${supabaseUrl}/rest/v1/boards?select=id&limit=1`, {
+      method: 'GET',
+      headers: {
+        'apikey': env.SUPABASE_ANON_KEY,
+        'Authorization': `Bearer ${env.SUPABASE_ANON_KEY}`
+      }
+    })
+      .then((res) => {
+        console.log(`[PadlesCron] Supabase keep-alive ping status: ${res.status}`);
+      })
+      .catch((err) => {
+        console.error('[PadlesCron] Supabase keep-alive ping failed:', err);
+      });
+
+    ctx.waitUntil(keepAlivePromise);
   }
 };

@@ -14,7 +14,7 @@ create table if not exists public.boards (
   title text not null,
   description text default '',
   author_id uuid references auth.users(id) on delete set null,
-  author_display_name text default 'Salman Madani • 6d',
+  author_display_name text default 'Anonymous',
   settings jsonb default '{"wallpaper": "aurora", "reactions": "smileys"}'::jsonb,
   is_public boolean default true,
   created_at timestamptz default now(),
@@ -142,20 +142,36 @@ drop policy if exists "Manage reactions on visible boards" on public.reactions;
 drop policy if exists "Read custom_fields on visible boards" on public.custom_fields;
 drop policy if exists "Board owner manages custom_fields" on public.custom_fields;
 
+-- Helper to check global admin role (evaluated at runtime via plpgsql)
+create or replace function public.is_admin()
+returns boolean
+language plpgsql
+security definer
+stable
+set search_path = public
+as $$
+begin
+  return exists (
+    select 1 from public.user_profiles
+    where id = auth.uid() and role = 'admin'
+  );
+end;
+$$;
+
 -- ----- BOARDS POLICIES -----
--- Anyone can view public boards, or author can view private boards
+-- Anyone can view public boards, or author/admin can view private boards
 create policy "Read public boards" on public.boards
-  for select using (is_public = true or (auth.uid() is not null and author_id = auth.uid()));
+  for select using (is_public = true or (auth.uid() is not null and author_id = auth.uid()) or public.is_admin());
 
 -- Only authenticated users can create boards, and must set author_id = auth.uid()
 create policy "Create own boards" on public.boards
   for insert with check (auth.uid() is not null and author_id = auth.uid());
 
--- Only board author can update/delete their own boards
+-- Only board author or admin can update/delete boards
 create policy "Manage own boards" on public.boards
-  for update using (auth.uid() is not null and author_id = auth.uid());
+  for update using ((auth.uid() is not null and author_id = auth.uid()) or public.is_admin());
 create policy "Delete own boards" on public.boards
-  for delete using (auth.uid() is not null and author_id = auth.uid());
+  for delete using ((auth.uid() is not null and author_id = auth.uid()) or public.is_admin());
 
 -- ----- SECTIONS POLICIES -----
 -- Sections are readable if the parent board is readable
@@ -164,35 +180,38 @@ create policy "Read sections of visible boards" on public.sections
     exists (
       select 1 from public.boards b
       where b.id = sections.board_id
-      and (b.is_public = true or (auth.uid() is not null and b.author_id = auth.uid()))
+      and (b.is_public = true or (auth.uid() is not null and b.author_id = auth.uid()) or public.is_admin())
     )
   );
 
--- Only board owner can create/update/delete sections (or demo board with null author)
+-- Only board owner or admin can create/update/delete sections
 create policy "Create sections on visible boards" on public.sections
   for insert with check (
-    exists (
+    public.is_admin()
+    or exists (
       select 1 from public.boards b
       where b.id = board_id
-      and ((auth.uid() is not null and b.author_id = auth.uid()) or (b.is_public = true and b.author_id is null))
+      and auth.uid() is not null and b.author_id = auth.uid()
     )
   );
 
 create policy "Board owner manages sections" on public.sections
   for update using (
-    exists (
+    public.is_admin()
+    or exists (
       select 1 from public.boards b
       where b.id = board_id
-      and ((auth.uid() is not null and b.author_id = auth.uid()) or (b.is_public = true and b.author_id is null))
+      and auth.uid() is not null and b.author_id = auth.uid()
     )
   );
 
 create policy "Board owner deletes sections" on public.sections
   for delete using (
-    exists (
+    public.is_admin()
+    or exists (
       select 1 from public.boards b
       where b.id = board_id
-      and ((auth.uid() is not null and b.author_id = auth.uid()) or (b.is_public = true and b.author_id is null))
+      and auth.uid() is not null and b.author_id = auth.uid()
     )
   );
 
@@ -203,54 +222,42 @@ create policy "Read posts on visible boards" on public.posts
     exists (
       select 1 from public.boards b
       where b.id = posts.board_id
-      and (b.is_public = true or (auth.uid() is not null and b.author_id = auth.uid()))
+      and (b.is_public = true or (auth.uid() is not null and b.author_id = auth.uid()) or public.is_admin())
     )
   );
 
--- Posts can be inserted on public boards or boards owned by user.
--- Ensures that unauthenticated users cannot forge an author_id, and authenticated users match their uid.
+-- Only authenticated users can insert posts on visible boards, and author_id must match auth.uid()
 create policy "Insert posts on public boards" on public.posts
   for insert with check (
-    exists (
+    auth.uid() is not null
+    and author_id = auth.uid()
+    and exists (
       select 1 from public.boards b
       where b.id = board_id
-      and (b.is_public = true or (auth.uid() is not null and b.author_id = auth.uid()))
-    )
-    and (
-      (auth.uid() is not null and (author_id = auth.uid() or author_id is null))
-      or (auth.uid() is null and author_id is null)
+      and (b.is_public = true or b.author_id = auth.uid() or public.is_admin())
     )
   );
 
--- Post authors can update their own posts; board owners can update any post on their board
+-- Post authors, board owners, or admins can update/delete posts
 create policy "Authors update own posts" on public.posts
   for update using (
-    (auth.uid() is not null and author_id = auth.uid())
+    public.is_admin()
+    or (auth.uid() is not null and author_id = auth.uid())
     or exists (
       select 1 from public.boards b
       where b.id = board_id
-      and (auth.uid() is not null and b.author_id = auth.uid())
-    )
-    or exists (
-      select 1 from public.boards b
-      where b.id = board_id
-      and b.is_public = true and b.author_id is null and author_id is null
+      and auth.uid() is not null and b.author_id = auth.uid()
     )
   );
 
--- Post authors can delete their own posts; board owners can delete any post on their board
 create policy "Authors delete own posts" on public.posts
   for delete using (
-    (auth.uid() is not null and author_id = auth.uid())
+    public.is_admin()
+    or (auth.uid() is not null and author_id = auth.uid())
     or exists (
       select 1 from public.boards b
       where b.id = board_id
-      and (auth.uid() is not null and b.author_id = auth.uid())
-    )
-    or exists (
-      select 1 from public.boards b
-      where b.id = board_id
-      and b.is_public = true and b.author_id is null and author_id is null
+      and auth.uid() is not null and b.author_id = auth.uid()
     )
   );
 
@@ -261,27 +268,26 @@ create policy "Read comments on visible boards" on public.comments
       select 1 from public.posts p
       join public.boards b on b.id = p.board_id
       where p.id = comments.post_id
-      and (b.is_public = true or (auth.uid() is not null and b.author_id = auth.uid()))
+      and (b.is_public = true or (auth.uid() is not null and b.author_id = auth.uid()) or public.is_admin())
     )
   );
 
 create policy "Insert comments on public boards" on public.comments
   for insert with check (
-    exists (
+    auth.uid() is not null
+    and author_id = auth.uid()
+    and exists (
       select 1 from public.posts p
       join public.boards b on b.id = p.board_id
       where p.id = post_id
-      and (b.is_public = true or (auth.uid() is not null and b.author_id = auth.uid()))
-    )
-    and (
-      (auth.uid() is not null and (author_id = auth.uid() or author_id is null))
-      or (auth.uid() is null and author_id is null)
+      and (b.is_public = true or b.author_id = auth.uid() or public.is_admin())
     )
   );
 
 create policy "Authors update own comments" on public.comments
   for update using (
-    (auth.uid() is not null and author_id = auth.uid())
+    public.is_admin()
+    or (auth.uid() is not null and author_id = auth.uid())
     or exists (
       select 1 from public.posts p
       join public.boards b on b.id = p.board_id
@@ -292,7 +298,8 @@ create policy "Authors update own comments" on public.comments
 
 create policy "Authors delete own comments" on public.comments
   for delete using (
-    (auth.uid() is not null and author_id = auth.uid())
+    public.is_admin()
+    or (auth.uid() is not null and author_id = auth.uid())
     or exists (
       select 1 from public.posts p
       join public.boards b on b.id = p.board_id
@@ -314,11 +321,21 @@ create policy "Read reactions on visible boards" on public.reactions
 
 create policy "Manage reactions on visible boards" on public.reactions
   for all using (
-    exists (
+    auth.uid() is not null
+    and exists (
       select 1 from public.posts p
       join public.boards b on b.id = p.board_id
       where p.id = post_id
-      and (b.is_public = true or (auth.uid() is not null and b.author_id = auth.uid()))
+      and (b.is_public = true or b.author_id = auth.uid())
+    )
+  )
+  with check (
+    auth.uid() is not null
+    and exists (
+      select 1 from public.posts p
+      join public.boards b on b.id = p.board_id
+      where p.id = post_id
+      and (b.is_public = true or b.author_id = auth.uid())
     )
   );
 
@@ -334,10 +351,19 @@ create policy "Read custom_fields on visible boards" on public.custom_fields
 
 create policy "Board owner manages custom_fields" on public.custom_fields
   for all using (
-    exists (
+    public.is_admin()
+    or exists (
       select 1 from public.boards b
       where b.id = board_id
-      and ((auth.uid() is not null and b.author_id = auth.uid()) or (b.is_public = true and b.author_id is null))
+      and auth.uid() is not null and b.author_id = auth.uid()
+    )
+  )
+  with check (
+    public.is_admin()
+    or exists (
+      select 1 from public.boards b
+      where b.id = board_id
+      and auth.uid() is not null and b.author_id = auth.uid()
     )
   );
 
@@ -385,124 +411,6 @@ alter table public.comments replica identity full;
 alter table public.reactions replica identity full;
 
 -- ============================================================================
--- 10. Seed Initial Default Board
--- ============================================================================
-insert into public.boards (id, title, author_display_name, is_public)
-values (
-  'board-default-physics',
-  'Physics Audio Reflections: I see, I think, I wonder',
-  'Salman Madani • 6d',
-  true
-)
-on conflict (id) do nothing;
-
--- Sections
-insert into public.sections (id, board_id, title, rank, is_default)
-values
-  ('sec-instructions', 'board-default-physics', 'Instructions', 1000.0, true),
-  ('sec-balloon-cars', 'board-default-physics', 'Balloon Cars', 2000.0, false),
-  ('sec-newton-1', 'board-default-physics', 'Newton''s First Law', 3000.0, false),
-  ('sec-bipoc', 'board-default-physics', 'BIPOC Scientists', 4000.0, false),
-  ('sec-5', 'board-default-physics', 'Section 5', 5000.0, false)
-on conflict (id) do nothing;
-
--- Initial Posts
-insert into public.posts (id, section_id, board_id, title, pinned, type, color, rank, reactions_count, content)
-values (
-  'card-instructions-1',
-  'sec-instructions',
-  'board-default-physics',
-  'Student Instructions',
-  true,
-  'text',
-  'cyan',
-  1000.0,
-  3,
-  '{
-    "intro": "Watch the video or look at the image.",
-    "body": "Record yourself or you and your partner talking about what you See, Think, and Wonder:",
-    "bullets": [
-      "<strong>I see:</strong> Describe what you see",
-      "<strong>I think:</strong> Explain what you think is happening. If possible, connect to concepts that we have learned about in class.",
-      "<strong>I wonder:</strong> What questions do you have about what you see?"
-    ]
-  }'::jsonb
-)
-on conflict (id) do nothing;
-
-insert into public.posts (id, section_id, board_id, title, pinned, type, color, rank, reactions_count, attachment)
-values
-(
-  'card-balloon-1',
-  'sec-balloon-cars',
-  'board-default-physics',
-  'balloon car making',
-  true,
-  'video',
-  'cyan',
-  1000.0,
-  4,
-  '{
-    "provider": "YouTube",
-    "thumbnailUrl": "https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?w=600&auto=format&fit=crop&q=80",
-    "caption": "balloon car making",
-    "videoUrl": "https://youtube.com"
-  }'::jsonb
-),
-(
-  'card-balloon-2',
-  'sec-balloon-cars',
-  'board-default-physics',
-  'Balloon car: Newton''s third law',
-  true,
-  'video',
-  'cyan',
-  2000.0,
-  2,
-  '{
-    "provider": "YouTube",
-    "thumbnailUrl": "https://images.unsplash.com/photo-1581092160607-ee22621dd758?w=600&auto=format&fit=crop&q=80",
-    "caption": "Balloon car: Newton''s third law",
-    "videoUrl": "https://youtube.com"
-  }'::jsonb
-),
-(
-  'card-newton-egg',
-  'sec-newton-1',
-  'board-default-physics',
-  'Newtons First Law Of Motion : Egg Drop',
-  true,
-  'video',
-  'cyan',
-  1000.0,
-  5,
-  '{
-    "provider": "YouTube",
-    "thumbnailUrl": "https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&auto=format&fit=crop&q=80",
-    "caption": "Newtons First Law Of Motion : Egg Drop",
-    "videoUrl": "https://youtube.com"
-  }'::jsonb
-),
-(
-  'card-bipoc-1',
-  'sec-bipoc',
-  'board-default-physics',
-  'Classroom Resources - I Am A Scientist',
-  true,
-  'link',
-  'cyan',
-  1000.0,
-  6,
-  '{
-    "domain": "iamascientist.info",
-    "title": "Classroom Resources - I Am A Scientist",
-    "thumbnailUrl": "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=600&auto=format&fit=crop&q=80",
-    "url": "https://iamascientist.info"
-  }'::jsonb
-)
-on conflict (id) do nothing;
-
--- ============================================================================
 -- 11. Dashboard & User Profile Schema Extensions
 -- ============================================================================
 
@@ -521,9 +429,11 @@ create table if not exists public.user_profiles (
   full_name text default 'Anonymous Padler',
   avatar_url text default null, -- Stored in Cloudflare R2
   tier text default 'free',
+  role text not null default 'user' check (role in ('user', 'admin')),
   created_at timestamptz default now(),
   updated_at timestamptz default now()
 );
+alter table public.user_profiles add column if not exists role text not null default 'user';
 
 -- User Bookmarks Table (Starred boards)
 create table if not exists public.user_bookmarks (
@@ -564,14 +474,18 @@ drop policy if exists "Manage own recents" on public.user_recents;
 create policy "Public read profiles" on public.user_profiles
   for select using (true);
 
--- Users can only insert their own profile
+-- Users can only insert their own profile (always as non-admin 'user')
 create policy "Users insert own profile" on public.user_profiles
-  for insert with check (auth.uid() is not null and id = auth.uid());
+  for insert with check (auth.uid() is not null and id = auth.uid() and role = 'user');
 
--- Users can only update their own profile
+-- Users can only update their own profile (and cannot change their role)
 create policy "Users update own profile" on public.user_profiles
   for update using (auth.uid() is not null and id = auth.uid())
-  with check (auth.uid() is not null and id = auth.uid());
+  with check (
+    auth.uid() is not null
+    and id = auth.uid()
+    and role = (select p.role from public.user_profiles p where p.id = auth.uid())
+  );
 
 -- Bookmarks: user can only view, insert, and delete their OWN bookmarks
 create policy "Manage own bookmarks" on public.user_bookmarks

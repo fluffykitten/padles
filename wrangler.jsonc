@@ -1,0 +1,40 @@
+{
+  // Cloudflare Workers + Static Assets configuration for Padles
+  "name": "padles",
+  "account_id": "5813f218c115223a08dccbd58f151333",
+  "main": "workers/r2-uploader-worker.js",
+  "compatibility_date": "2026-03-01",
+  "routes": [
+    {
+      "pattern": "padles.dfw.my.id",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/config.js",
+      "/upload/*"
+    ]
+  },
+  "r2_buckets": [
+    {
+      "binding": "BUCKET",
+      "bucket_name": "padles-media"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "0 0 */3 * *"
+    ]
+  },
+  "vars": {
+    // Public client-safe configuration served via GET /config.js
+    "SUPABASE_URL": "https://awtujdajzzqnohklmfpf.supabase.co",
+    "SUPABASE_ANON_KEY": "sb_publishable_vkFoDByFefoa_e3fak_-kg_xlwpvbH3",
+    "DEFAULT_BOARD_ID": "board-default-physics",
+    "PUBLIC_CDN_BASE": "https://pub-8c3155742d694d33b86fe889111806d4.r2.dev",
+    "ALLOWED_ORIGINS": "http://localhost:8080,http://127.0.0.1:8080,https://padles.dfw.my.id"
+  }
+}

@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Physics Audio Reflections: I see, I think, I wonder — Padles</title>
+  <title>Padles — Visual Collaboration for Creative Work &amp; Education</title>
+  <meta name="app-version" content="2.0.1">
   <meta name="description" content="Padles Section & Shelf board, featuring columns, rich media attachments, and interactive reactions.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lilita+One&family=Caveat:wght@400;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="/styles.css">
 </head>
 <body class="aurora-theme dark-theme dark-mode">
   <!-- Top Global Header (Padles Surface Topbar) -->
@@ -97,14 +98,14 @@
   <!-- Board Info Block -->
   <header class="surface-header-block">
     <div class="surface-builder-line" data-testid="surfaceBuilder">
-      <a href="https://padlet.com/ezzarscarlet" target="_blank" class="builder-link" id="boardAuthor">Salman Madani</a>
+      <span class="builder-link" id="boardAuthor"></span>
       <button class="contributor-count-btn" title="1 contributor" aria-label="Open activity panel"> + <span>1</span></button>
       <span class="byline-dot"> • </span>
-      <time class="byline-time" title="October 12, 2026">8h</time>
+      <time class="byline-time" title=""></time>
     </div>
     <div class="surface-title-row">
       <span id="boardIcon" class="board-icon-badge" style="display: none;"></span>
-      <h1 class="surface-board-title" data-testid="surfaceTitle" id="boardTitle">Physics Audio Reflections: I see, I think, I wonder</h1>
+      <h1 class="surface-board-title" data-testid="surfaceTitle" id="boardTitle">Untitled Board</h1>
     </div>
     <p id="boardDescription" class="surface-board-description" style="display: none;"></p>
   </header>
@@ -122,7 +123,7 @@
     </div>
 
     <!-- Add Section Button at the end of the track -->
-    <div class="add-section-wrapper" style="display: none;">
+    <div class="add-section-wrapper">
       <button id="addSectionBtn" class="add-section-btn">
         <svg width="16" height="16" viewBox="0 0 32 32" fill="currentColor">
           <path d="M15.984 3.319A1 1 0 0 0 15 4.333V15H4.333a1 1 0 0 0-.936.614A1 1 0 0 0 4.333 17H15v10.667a1 1 0 0 0 .614.937q.185.077.386.077a.8.8 0 0 0 .386-.077 1 1 0 0 0 .542-.55c.049-.123.074-.255.072-.387V17h10.667a1 1 0 0 0 .716-.288 1.004 1.004 0 0 0 0-1.424 1 1 0 0 0-.716-.288H17V4.333a1 1 0 0 0-.293-.722 1 1 0 0 0-.722-.292z"/>
@@ -587,6 +588,27 @@
     <button type="button" class="menu-action-item menu-item-danger" data-action="delete-section">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
       <span>Delete section</span>
+    </button>
+  </div>
+
+  <!-- Board Canvas Right-Click Context Menu -->
+  <div id="boardContextMenu" class="padlet-dropdown-menu board-context-menu" hidden>
+    <button type="button" class="menu-action-item" data-action="board-add-post">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <span>Add post</span>
+    </button>
+    <button type="button" class="menu-action-item" data-action="board-add-section">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      <span>Add section</span>
+    </button>
+    <div class="menu-divider"></div>
+    <button type="button" class="menu-action-item" data-action="board-copy-link">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <span>Copy board link</span>
+    </button>
+    <button type="button" class="menu-action-item" data-action="board-open-settings">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Board settings</span>
     </button>
   </div>
 
@@ -1083,6 +1105,14 @@
         </svg>
         <span>Open post in new tab</span>
       </button>
+      <button type="button" class="menu-action-item" data-action="download-attachment" role="menuitem">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        <span>Download attachment</span>
+      </button>
       <div class="menu-item-divider"></div>
       <button type="button" class="menu-action-item" data-action="copy-link" role="menuitem">
         <svg viewBox="0 0 33 32" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -1239,8 +1269,8 @@
         <div class="detail-sidebar-fold" id="detailSidebarFold"></div>
         <div class="detail-sidebar-scroll">
           <div class="detail-header-meta">
-            <p class="detail-board-title">Physics Audio Reflections: I see, I think, I wonder</p>
-            <p class="detail-section-title" id="detailSectionTitle">Instructions</p>
+            <p class="detail-board-title">Untitled Board</p>
+            <p class="detail-section-title" id="detailSectionTitle">Section</p>
           </div>
           <h2 class="detail-post-subject" id="detailPostSubject">Student Instructions</h2>
           <div class="detail-post-body" id="detailPostBody">
@@ -1348,7 +1378,7 @@
 
           <div class="cloud-form-field">
             <label for="supabaseBoardIdInput" class="cloud-form-label">Board ID</label>
-            <input type="text" id="supabaseBoardIdInput" class="cloud-input" value="board-default-physics" autocomplete="off" spellcheck="false" />
+            <input type="text" id="supabaseBoardIdInput" class="cloud-input" value="" placeholder="board_..." autocomplete="off" spellcheck="false" />
             <div class="cloud-input-hint">Database identifier for this board in the <code>boards</code> table</div>
           </div>
 
@@ -2890,13 +2920,11 @@
             <span class="landing-nav-slash">/</span>
             <a href="#sandboxes" class="landing-nav-link">Sandbox</a>
             <span class="landing-nav-slash">/</span>
-            <a href="#subscriptions" class="landing-nav-link">Subscriptions</a>
+            <a href="#templates" class="landing-nav-link" title="Under construction">Templates 🚧</a>
             <span class="landing-nav-slash">/</span>
-            <a href="#templates" class="landing-nav-link">Templates</a>
+            <a href="#education" class="landing-nav-link" title="Under construction">Education 🚧</a>
             <span class="landing-nav-slash">/</span>
-            <a href="#education" class="landing-nav-link">Education</a>
-            <span class="landing-nav-slash">/</span>
-            <a href="#arcade" class="landing-nav-link">Arcade <span class="nav-ext-arrow">↗</span></a>
+            <a href="#arcade" class="landing-nav-link" title="Under construction">Arcade 🚧 <span class="nav-ext-arrow">↗</span></a>
           </nav>
         </div>
 
@@ -3019,65 +3047,6 @@
         </div>
       </section>
 
-      <!-- Section: Ratings & Reviews -->
-      <section class="landing-showcase-section bg-subtle">
-        <div class="landing-section-inner">
-          <div class="landing-section-header">
-            <h2 class="landing-section-title">Thanks to the academy... 🏆</h2>
-            <p class="landing-section-desc">Consistently rated at the top of visual collaboration platforms by educators and teams worldwide.</p>
-          </div>
-
-          <!-- 4 Badges Grid -->
-          <div class="landing-reviews-grid">
-            <div class="landing-review-card">
-              <div class="review-brand">G2.com</div>
-              <div class="review-score">4.9 <span class="review-stars">★★★★★</span></div>
-              <div class="review-label">Leader in Visual Collaboration</div>
-            </div>
-            <div class="landing-review-card">
-              <div class="review-brand">App Store</div>
-              <div class="review-score">4.6 <span class="review-stars">★★★★★</span></div>
-              <div class="review-label">Top Rated Education App</div>
-            </div>
-            <div class="landing-review-card">
-              <div class="review-brand">Capterra</div>
-              <div class="review-score">4.9 <span class="review-stars">★★★★★</span></div>
-              <div class="review-label">Best Ease of Use</div>
-            </div>
-            <div class="landing-review-card">
-              <div class="review-brand">Google Play</div>
-              <div class="review-score">4.8 <span class="review-stars">★★★★★</span></div>
-              <div class="review-label">Editors' Choice Award</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Section: 40 million users worldwide -->
-      <section class="landing-showcase-section bg-white">
-        <div class="landing-section-inner">
-          <div class="landing-section-header">
-            <h2 class="landing-section-title">40 million users worldwide</h2>
-            <p class="landing-section-desc">From elementary classrooms and university lecture halls to creative agencies and Fortune 500 boardrooms.</p>
-          </div>
-
-          <div class="landing-stats-grid">
-            <div class="landing-stat-item">
-              <div class="stat-number">40M+</div>
-              <div class="stat-label">Active Creators</div>
-            </div>
-            <div class="landing-stat-item">
-              <div class="stat-number">100M+</div>
-              <div class="stat-label">Padles Created</div>
-            </div>
-            <div class="landing-stat-item">
-              <div class="stat-number">180+</div>
-              <div class="stat-label">Countries Represented</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       <!-- Final Call to Action -->
       <section class="landing-final-cta-section">
         <div class="landing-final-cta-container">
@@ -3100,40 +3069,39 @@
           <ul>
             <li><a href="#boards">Board</a></li>
             <li><a href="#sandboxes">Sandbox</a></li>
-            <li><a href="#arcade">Arcade</a></li>
-            <li><a href="#subscriptions">Pricing</a></li>
+            <li><a href="#arcade" title="Under construction">Arcade 🚧</a></li>
           </ul>
         </div>
         <div class="landing-footer-col">
           <h4>Solutions</h4>
           <ul>
-            <li><a href="#education">Education</a></li>
-            <li><a href="#classroom">Classrooms</a></li>
-            <li><a href="#teams">Teams</a></li>
-            <li><a href="#enterprise">Enterprise</a></li>
+            <li><a href="#education" title="Under construction">Education 🚧</a></li>
+            <li><a href="#classroom" title="Under construction">Classrooms 🚧</a></li>
+            <li><a href="#teams" title="Under construction">Teams 🚧</a></li>
+            <li><a href="#enterprise" title="Under construction">Enterprise 🚧</a></li>
           </ul>
         </div>
         <div class="landing-footer-col">
           <h4>Resources</h4>
           <ul>
-            <li><a href="#templates">Templates</a></li>
-            <li><a href="#help">Help & Feedback</a></li>
-            <li><a href="#apps">Apps</a></li>
-            <li><a href="#status">Status</a></li>
+            <li><a href="#templates" title="Under construction">Templates 🚧</a></li>
+            <li><a href="#help" title="Under construction">Help &amp; Feedback 🚧</a></li>
+            <li><a href="#apps" title="Under construction">Apps 🚧</a></li>
+            <li><a href="#status" title="Under construction">Status 🚧</a></li>
           </ul>
         </div>
         <div class="landing-footer-col">
           <h4>Company</h4>
           <ul>
-            <li><a href="#about">About us</a></li>
-            <li><a href="#privacy">Privacy policy</a></li>
-            <li><a href="#terms">Terms of service</a></li>
+            <li><a href="#about" title="Under construction">About us 🚧</a></li>
+            <li><a href="#privacy" title="Under construction">Privacy policy 🚧</a></li>
+            <li><a href="#terms" title="Under construction">Terms of service 🚧</a></li>
           </ul>
         </div>
       </div>
       <div class="landing-footer-bottom">
-        <span>© 2026 Padles Inc. Zero-leeway mirror.</span>
-        <span class="landing-language-tag">🌐 English (US) ⌵</span>
+        <span>© 2026 Padles Inc. · <span id="appVersionLabel">v2.0.1</span></span>
+        <span class="landing-language-tag" title="Under construction">🌐 English (US) 🚧 ⌵</span>
       </div>
     </footer>
   </div>
@@ -3280,7 +3248,7 @@
       <button type="button" id="sidebarProfileBtn" class="sidebar-profile-btn" title="Account profile">
         <img id="sidebarAvatarImg" class="sidebar-avatar-img" width="36" height="36" src="https://padlet.net/identicons/6461510121x24.png" alt="User avatar" />
         <div class="sidebar-user-meta">
-          <span id="sidebarUserName" class="sidebar-user-name">Salman Madani</span>
+          <span id="sidebarUserName" class="sidebar-user-name">Guest</span>
           <span class="sidebar-tier-pill">Personal · Free</span>
         </div>
         <svg class="sidebar-chevron" viewBox="0 0 32 32" width="14" height="14" fill="currentColor">
@@ -3584,8 +3552,8 @@
     <div class="user-account-header">
       <img id="accountDropdownAvatar" class="account-dropdown-avatar" width="40" height="40" src="https://padlet.net/identicons/6461510121x24.png" alt="Avatar" />
       <div class="account-dropdown-info">
-        <div id="accountDropdownName" class="account-dropdown-name">Salman Madani</div>
-        <div id="accountDropdownEmail" class="account-dropdown-email">salman@padles.dev</div>
+        <div id="accountDropdownName" class="account-dropdown-name">Guest</div>
+        <div id="accountDropdownEmail" class="account-dropdown-email">Not signed in</div>
         <div class="account-dropdown-tier"><span class="tier-pill">Personal · Free</span></div>
       </div>
     </div>
@@ -3626,13 +3594,6 @@
           <div class="notification-time">1 hour ago</div>
         </div>
       </div>
-      <div class="notification-item">
-        <div class="notification-icon">🎧</div>
-        <div class="notification-content">
-          <div class="notification-text"><strong>Salman Madani</strong> added a post in Physics Audio Reflections.</div>
-          <div class="notification-time">2 hours ago</div>
-        </div>
-      </div>
     </div>
   </div>
 
@@ -3657,12 +3618,12 @@
   <div id="toast" class="toast"></div>
 
   <!-- Storage & Backend Infrastructure -->
-  <script src="media-db.js"></script>
-  <script src="r2-config.js"></script>
-  <script src="r2-service.js"></script>
+  <script src="/r2-config.js"></script>
+  <script src="/supabase-config.js"></script>
+  <script src="/config.js" onerror="/* local dev fallback */"></script>
+  <script src="/r2-service.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js"></script>
-  <script src="supabase-service.js"></script>
-  <script src="app.js"></script>
+  <script src="/supabase-service.js"></script>
+  <script type="module" src="/src/main.js"></script>
 </body>
 </html>
