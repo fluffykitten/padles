@@ -4,16 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Padles — Visual Collaboration for Creative Work &amp; Education</title>
-  <meta name="app-version" content="2.0.1">
+  <meta name="app-version" content="2.0.2">
   <meta name="description" content="Padles Section & Shelf board, featuring columns, rich media attachments, and interactive reactions.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lilita+One&family=Caveat:wght@400;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 </head>
 <body class="aurora-theme dark-theme dark-mode">
   <!-- Top Global Header (Padles Surface Topbar) -->
-  <nav id="surface-topbar" data-testid="surfaceTopbar" class="surface-topbar">
+  <nav id="surface-topbar" data-testid="surfaceTopbar" class="surface-topbar" style="display: none;">
     <div class="topbar-left">
       <a class="padlet-logo-link padles-logo-link" href="#" data-testid="surfaceTopBarPadletLogo" title="Padles dashboard" aria-label="Padles dashboard">
         <span class="padles-logo-text">Padles</span>
@@ -96,7 +98,7 @@
   </nav>
 
   <!-- Board Info Block -->
-  <header class="surface-header-block">
+  <header class="surface-header-block" style="display: none;">
     <div class="surface-builder-line" data-testid="surfaceBuilder">
       <span class="builder-link" id="boardAuthor"></span>
       <button class="contributor-count-btn" title="1 contributor" aria-label="Open activity panel"> + <span>1</span></button>
@@ -117,7 +119,7 @@
   </div>
 
   <!-- Horizontal Scrollable Sections Canvas -->
-  <main class="board-container" id="boardContainer">
+  <main class="board-container" id="boardContainer" style="display: none;">
     <div class="sections-track" id="sectionsTrack">
       <!-- Dynamic Sections rendered here -->
     </div>
@@ -146,7 +148,7 @@
   </button>
 
   <!-- Floating "+ Post" Button (Padles Signature Canary Yellow Pill) -->
-  <div id="new-post-button-container" class="floating-post-container">
+  <div id="new-post-button-container" class="floating-post-container" style="display: none;">
     <button id="mainPostBtn" class="padlet-floating-post-btn" data-testid="surfaceAddPostButton" title="Start writing a new post" aria-label="Start writing a new post">
       <span class="icon-wrap" style="width: 20px; height: 20px;">
         <svg viewBox="0 0 32 32" height="20" width="20" fill="currentColor"><path d="M15.981 3.315a1.333 1.333 0 0 0-1.314 1.352v10h-10a1.32 1.32 0 0 0-.955.384 1.33 1.33 0 0 0-.397.95 1.34 1.34 0 0 0 .836 1.238c.164.066.339.099.516.096h10v10a1.32 1.32 0 0 0 .384.955 1.33 1.33 0 0 0 .95.397 1.34 1.34 0 0 0 1.238-.836 1.3 1.3 0 0 0 .096-.516v-10h10a1.32 1.32 0 0 0 .955-.384 1.33 1.33 0 0 0 .397-.95 1.34 1.34 0 0 0-.836-1.238 1.3 1.3 0 0 0-.516-.096h-10v-10a1.34 1.34 0 0 0-.391-.961 1.33 1.33 0 0 0-.962-.39z"/></svg>
@@ -2080,7 +2082,7 @@
             </div>
           </div>
 
-          <!-- 8 Category Quick Jump Buttons -->
+          <!-- 9 Category Quick Jump Buttons -->
           <div class="emoji-categories-nav" id="emojiCategoriesNav">
             <button type="button" class="emoji-cat-nav-btn active" data-cat-index="0" title="Smileys & Emotion">😀</button>
             <button type="button" class="emoji-cat-nav-btn" data-cat-index="1" title="Animals & Nature">🐶</button>
@@ -2090,6 +2092,7 @@
             <button type="button" class="emoji-cat-nav-btn" data-cat-index="5" title="Objects">💡</button>
             <button type="button" class="emoji-cat-nav-btn" data-cat-index="6" title="Symbols">❤️</button>
             <button type="button" class="emoji-cat-nav-btn" data-cat-index="7" title="Flags">🏁</button>
+            <button type="button" class="emoji-cat-nav-btn" data-cat-index="8" title="Science &amp; STEM">🔬</button>
           </div>
 
           <div class="icon-picker-body" id="iconPickerGrid">
@@ -3116,15 +3119,6 @@
             <li><a href="#boards">Board</a></li>
             <li><a href="#sandboxes">Sandbox</a></li>
             <li><a href="#arcade" title="Under construction">Arcade 🚧</a></li>
-          </ul>
-        </div>
-        <div class="landing-footer-col">
-          <h4>Solutions</h4>
-          <ul>
-            <li><a href="#education" title="Under construction">Education 🚧</a></li>
-            <li><a href="#classroom" title="Under construction">Classrooms 🚧</a></li>
-            <li><a href="#teams" title="Under construction">Teams 🚧</a></li>
-            <li><a href="#enterprise" title="Under construction">Enterprise 🚧</a></li>
           </ul>
         </div>
         <div class="landing-footer-col">

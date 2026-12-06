@@ -394,7 +394,6 @@ export class PadlesShelfApp {
   }
 
   init() {
-    this.renderBoard();
     this.renderDraftsDock();
     this.initPaletteSwatches();
     this.initSectionContextMenu();
@@ -419,6 +418,7 @@ export class PadlesShelfApp {
     this.initSlideshow();
     this.initHorizontalBoardScroll();
     this.initComposerRichText();
+    this.initWallResizeHandler();
     this.initShareDrawer();
     this.initSettingsDrawer();
     this.applyLoadedSettings();
@@ -450,7 +450,8 @@ export class PadlesShelfApp {
 
   loadSavedDrafts(boardId = this.currentBoardId) {
     try {
-      const raw = sessionStorage.getItem(this.getDraftStorageKey(boardId));
+      const key = this.getDraftStorageKey(boardId);
+      const raw = localStorage.getItem(key) || sessionStorage.getItem(key);
       if (!raw) return [];
       const parsed = JSON.parse(raw);
       return Array.isArray(parsed) ? parsed : [];
@@ -511,9 +512,9 @@ export class PadlesShelfApp {
         body: d.body || '',
         color: d.color || 'white'
       }));
-      sessionStorage.setItem(this.getDraftStorageKey(), JSON.stringify(lightweightDrafts));
+      localStorage.setItem(this.getDraftStorageKey(), JSON.stringify(lightweightDrafts));
     } catch (e) {
-      console.warn('Failed to save drafts to sessionStorage:', e);
+      console.warn('Failed to save drafts to localStorage:', e);
     }
   }
 
@@ -587,7 +588,55 @@ export class PadlesShelfApp {
       document.body.classList.add('aurora-theme');
     }
 
+    if (this._leafletMap) {
+      this._leafletMap.remove();
+      this._leafletMap = null;
+    }
+
     this.sectionsTrack.innerHTML = '';
+    const activeFormat = this.state.settings?.layoutFormat || document.body.dataset.layoutFormat || 'columns';
+    document.body.dataset.layoutFormat = activeFormat;
+
+    if (activeFormat === 'wall') {
+      this.renderWallLayout();
+      this.syncBoardPermissionUI();
+      return;
+    }
+    if (activeFormat === 'grid') {
+      this.renderGridLayout();
+      this.syncBoardPermissionUI();
+      return;
+    }
+    if (activeFormat === 'stream') {
+      this.renderStreamLayout();
+      this.syncBoardPermissionUI();
+      return;
+    }
+    if (activeFormat === 'rows') {
+      this.renderRowsLayout();
+      this.syncBoardPermissionUI();
+      return;
+    }
+    if (activeFormat === 'timeline') {
+      this.renderTimelineLayout();
+      this.syncBoardPermissionUI();
+      return;
+    }
+    if (activeFormat === 'table') {
+      this.renderTableLayout();
+      this.syncBoardPermissionUI();
+      return;
+    }
+    if (activeFormat === 'free') {
+      this.renderFreeformLayout();
+      this.syncBoardPermissionUI();
+      return;
+    }
+    if (activeFormat === 'map') {
+      this.renderMapLayout();
+      this.syncBoardPermissionUI();
+      return;
+    }
 
     this.state.sections.forEach(section => {
       const sectionCol = document.createElement('div');
@@ -657,6 +706,908 @@ export class PadlesShelfApp {
       this.sectionsTrack.appendChild(sectionCol);
     });
     this.syncBoardPermissionUI();
+  }
+
+  getWallColumnCount() {
+    const width = this.boardContainer?.clientWidth || window.innerWidth || 1200;
+    return Math.max(1, Math.min(6, Math.floor((width - 48) / 284)));
+  }
+
+  initWallResizeHandler() {
+    if (this._wallResizeInit) return;
+    this._wallResizeInit = true;
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      if ((document.body.dataset.layoutFormat || 'columns') !== 'wall') return;
+      if (!this.boardContainer || this.boardContainer.style.display === 'none') return;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        const nextCols = this.getWallColumnCount();
+        if (nextCols !== this._lastWallColCount) {
+          this.renderBoard();
+        }
+      }, 120);
+    });
+  }
+
+  createLayoutSectionHeader(section) {
+    const header = document.createElement('div');
+    header.className = 'layout-section-divider';
+    header.id = section.id;
+    const count = (section.cards || []).length;
+
+    header.innerHTML = `
+      <div class="layout-section-divider-left">
+        <h2 class="section-title-text layout-section-title" title="${this.escapeHtml(section.title)}">${this.escapeHtml(section.title)}</h2>
+        <span class="layout-section-count">${count}</span>
+      </div>
+      <div class="layout-section-divider-actions">
+        <button type="button" class="section-add-btn layout-section-add-btn" title="Add post to ${this.escapeHtml(section.title)}" aria-label="Add post to ${this.escapeHtml(section.title)}">
+          <svg viewBox="0 0 32 32" height="14" width="14" fill="currentColor" aria-hidden="true"><path d="M15.984 3.319A1 1 0 0 0 15 4.333V15H4.333a1 1 0 0 0-.936.614A1 1 0 0 0 4.333 17H15v10.667a1 1 0 0 0 .614.937q.185.077.386.077a.8.8 0 0 0 .386-.077 1 1 0 0 0 .542-.55c.049-.123.074-.255.072-.387V17h10.667a1 1 0 0 0 .716-.288 1.004 1.004 0 0 0 0-1.424 1 1 0 0 0-.716-.288H17V4.333a1 1 0 0 0-.293-.722 1 1 0 0 0-.722-.292z"/></svg>
+          <span>Add post</span>
+        </button>
+        <button type="button" class="section-menu-btn layout-section-menu-btn" title="Section actions" aria-label="Section actions" data-section-id="${section.id}">
+          <svg viewBox="0 0 32 32" height="16" width="16" fill="currentColor" aria-hidden="true"><path d="M16 10a3.143 3.143 0 1 1 0-6.286A3.143 3.143 0 0 1 16 10m0 9.143a3.143 3.143 0 1 1 0-6.286 3.143 3.143 0 0 1 0 6.286m-3.143 6a3.143 3.143 0 1 0 6.286 0 3.143 3.143 0 0 0-6.286 0"/></svg>
+        </button>
+      </div>
+    `;
+
+    header.querySelector('.section-title-text')?.addEventListener('dblclick', (e) => {
+      e.stopPropagation();
+      if (this.isBoardOwner()) {
+        this.startInlineSectionRename(section.id);
+      }
+    });
+    header.querySelector('.section-add-btn')?.addEventListener('click', () => {
+      this.openComposer(section.id);
+    });
+    const menuBtn = header.querySelector('.section-menu-btn');
+    menuBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.openSectionContextMenu(section.id, menuBtn);
+    });
+    header.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.openSectionContextMenu(section.id, header, e);
+    });
+
+    return header;
+  }
+
+  estimateCardHeight(card) {
+    let h = 76;
+    if (card.subject || card.title) h += 32;
+    const rawBody = (card.body || card.content?.body || card.content?.intro || '').replace(/<[^>]+>/g, '');
+    if (rawBody) {
+      h += Math.min(260, Math.ceil(rawBody.length / 34) * 20);
+    }
+    if (card.attachment) {
+      const t = card.attachment.type;
+      h += (t === 'image' || t === 'video' || t === 'drawing' || t === 'location') ? 185 : 88;
+    }
+    return h;
+  }
+
+  renderWallLayout() {
+    const sections = this.state.sections || [];
+    const showHeaders = sections.length > 1;
+    const colCount = this.getWallColumnCount();
+    this._lastWallColCount = colCount;
+
+    const groups = showHeaders
+      ? sections
+      : [{ id: sections[0]?.id || 'default', title: sections[0]?.title || '', cards: sections.flatMap(s => (s.cards || []).map(c => ({ card: c, sectionId: s.id }))) }];
+
+    groups.forEach(group => {
+      const sectionWrap = document.createElement('div');
+      sectionWrap.className = 'layout-section-group';
+
+      if (showHeaders) {
+        sectionWrap.appendChild(this.createLayoutSectionHeader(group));
+      }
+
+      const masonryWrap = document.createElement('div');
+      masonryWrap.className = 'wall-masonry-columns';
+
+      const cols = [];
+      const colWeights = [];
+      for (let i = 0; i < colCount; i++) {
+        const col = document.createElement('div');
+        col.className = 'wall-masonry-col';
+        masonryWrap.appendChild(col);
+        cols.push(col);
+        colWeights.push(0);
+      }
+
+      const items = showHeaders
+        ? (group.cards || []).map(c => ({ card: c, sectionId: group.id }))
+        : group.cards;
+
+      items.forEach(({ card, sectionId }) => {
+        let bestIdx = 0;
+        for (let i = 1; i < colCount; i++) {
+          if (colWeights[i] < colWeights[bestIdx]) {
+            bestIdx = i;
+          }
+        }
+        const cardEl = this.renderCardElement(card, sectionId);
+        cols[bestIdx].appendChild(cardEl);
+        colWeights[bestIdx] += this.estimateCardHeight(card) + 16;
+      });
+
+      sectionWrap.appendChild(masonryWrap);
+      this.sectionsTrack.appendChild(sectionWrap);
+    });
+  }
+
+  renderGridLayout() {
+    const sections = this.state.sections || [];
+    const showHeaders = sections.length > 1;
+    const groups = showHeaders
+      ? sections
+      : [{ id: sections[0]?.id || 'default', title: sections[0]?.title || '', cards: sections.flatMap(s => (s.cards || []).map(c => ({ card: c, sectionId: s.id }))) }];
+
+    groups.forEach(group => {
+      const sectionWrap = document.createElement('div');
+      sectionWrap.className = 'layout-section-group';
+
+      if (showHeaders) {
+        sectionWrap.appendChild(this.createLayoutSectionHeader(group));
+      }
+
+      const matrix = document.createElement('div');
+      matrix.className = 'grid-cards-matrix';
+
+      const items = showHeaders
+        ? (group.cards || []).map(c => ({ card: c, sectionId: group.id }))
+        : group.cards;
+
+      items.forEach(({ card, sectionId }) => {
+        matrix.appendChild(this.renderCardElement(card, sectionId));
+      });
+
+      sectionWrap.appendChild(matrix);
+      this.sectionsTrack.appendChild(sectionWrap);
+    });
+  }
+
+  renderStreamLayout() {
+    const sections = this.state.sections || [];
+    const showHeaders = sections.length > 1;
+    const wrapper = document.createElement('div');
+    wrapper.className = 'stream-feed-wrapper';
+
+    const groups = showHeaders
+      ? sections
+      : [{ id: sections[0]?.id || 'default', title: sections[0]?.title || '', cards: sections.flatMap(s => (s.cards || []).map(c => ({ card: c, sectionId: s.id }))) }];
+
+    groups.forEach(group => {
+      const sectionWrap = document.createElement('div');
+      sectionWrap.className = 'layout-section-group';
+
+      if (showHeaders) {
+        sectionWrap.appendChild(this.createLayoutSectionHeader(group));
+      }
+
+      const list = document.createElement('div');
+      list.className = 'stream-cards-list';
+
+      const items = showHeaders
+        ? (group.cards || []).map(c => ({ card: c, sectionId: group.id }))
+        : group.cards;
+
+      items.forEach(({ card, sectionId }) => {
+        list.appendChild(this.renderCardElement(card, sectionId));
+      });
+
+      sectionWrap.appendChild(list);
+      wrapper.appendChild(sectionWrap);
+    });
+
+    this.sectionsTrack.appendChild(wrapper);
+  }
+
+  renderRowsLayout() {
+    const lanesContainer = document.createElement('div');
+    lanesContainer.className = 'rows-lanes-container';
+
+    (this.state.sections || []).forEach(section => {
+      const lane = document.createElement('section');
+      lane.className = 'rows-lane';
+
+      const header = this.createLayoutSectionHeader(section);
+      header.classList.add('rows-lane-header');
+      lane.appendChild(header);
+
+      const track = document.createElement('div');
+      track.className = 'rows-lane-track';
+      track.dataset.sectionId = section.id;
+
+      (section.cards || []).forEach(card => {
+        track.appendChild(this.renderCardElement(card, section.id));
+      });
+
+      if ((section.cards || []).length === 0) {
+        const emptyHint = document.createElement('div');
+        emptyHint.className = 'rows-lane-empty';
+        emptyHint.textContent = 'No posts in this row yet';
+        track.appendChild(emptyHint);
+      }
+
+      lane.appendChild(track);
+      lanesContainer.appendChild(lane);
+    });
+
+    this.sectionsTrack.appendChild(lanesContainer);
+  }
+
+  renderTimelineLayout() {
+    const sections = this.state.sections || [];
+    const showMilestones = sections.length > 1;
+
+    const canvas = document.createElement('div');
+    canvas.className = 'timeline-canvas';
+
+    const axisLine = document.createElement('div');
+    axisLine.className = 'timeline-axis-line';
+    axisLine.setAttribute('aria-hidden', 'true');
+    canvas.appendChild(axisLine);
+
+    let stepIndex = 0;
+    sections.forEach(section => {
+      if (showMilestones) {
+        const milestone = document.createElement('div');
+        milestone.className = 'timeline-section-milestone';
+        milestone.id = section.id;
+        milestone.innerHTML = `
+          <div class="timeline-milestone-pill">
+            <span class="section-title-text">${this.escapeHtml(section.title)}</span>
+            <button type="button" class="section-add-btn timeline-milestone-add" title="Add post to ${this.escapeHtml(section.title)}" aria-label="Add post to ${this.escapeHtml(section.title)}">+</button>
+          </div>
+          <div class="timeline-node-dot is-milestone"></div>
+        `;
+        milestone.querySelector('.section-title-text')?.addEventListener('dblclick', (e) => {
+          e.stopPropagation();
+          if (this.isBoardOwner()) {
+            this.startInlineSectionRename(section.id);
+          }
+        });
+        milestone.querySelector('.section-add-btn')?.addEventListener('click', () => {
+          this.openComposer(section.id);
+        });
+        canvas.appendChild(milestone);
+      }
+
+      (section.cards || []).forEach(card => {
+        stepIndex += 1;
+        const item = document.createElement('div');
+        item.className = 'timeline-item';
+
+        const timeLabel = card.createdAt
+          ? this.formatTimeAgo(card.createdAt)
+          : `#${stepIndex}`;
+
+        item.innerHTML = `
+          <div class="timeline-item-meta">${this.escapeHtml(timeLabel)}</div>
+          <div class="timeline-node-dot" aria-hidden="true"></div>
+          <div class="timeline-stem" aria-hidden="true"></div>
+        `;
+        item.appendChild(this.renderCardElement(card, section.id));
+        canvas.appendChild(item);
+      });
+    });
+
+    this.sectionsTrack.appendChild(canvas);
+  }
+
+  getCardReactionCount(card) {
+    const entries = Object.values(card.emojiReactions || {});
+    if (entries.length > 0) {
+      return entries.reduce((sum, info) => sum + (Number(info?.count) || 0), 0);
+    }
+    return Number(card.reactions) || 0;
+  }
+
+  getPlainBodySnippet(card) {
+    const raw = card.body || card.content?.body || card.content?.intro || card.attachment?.caption || '';
+    if (!raw) return '';
+    return String(raw)
+      .replace(/<br\s*\/?>/gi, ' ')
+      .replace(/<\/(?:p|div|li)>/gi, ' ')
+      .replace(/<[^>]+>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  renderTableLayout() {
+    if (!this.tableSortState) {
+      this.tableSortState = { key: 'section', dir: 'asc' };
+    }
+    const { key, dir } = this.tableSortState;
+    const customFields = this.state.customFields || [];
+
+    const rows = [];
+    (this.state.sections || []).forEach(section => {
+      (section.cards || []).forEach(card => {
+        rows.push({
+          section,
+          card,
+          subject: card.subject || card.title || 'Untitled',
+          body: this.getPlainBodySnippet(card),
+          attachment: card.attachment ? (card.attachment.title || card.attachment.type || 'Attachment') : '',
+          sectionTitle: section.title || '',
+          author: card.authorName || card.author || this.state.boardAuthor || 'Anonymous',
+          reactions: this.getCardReactionCount(card)
+        });
+      });
+    });
+
+    const mult = dir === 'desc' ? -1 : 1;
+    rows.sort((a, b) => {
+      if (key === 'reactions') {
+        return (a.reactions - b.reactions) * mult;
+      }
+      if (key.startsWith('cf:')) {
+        const cfId = key.slice(3);
+        const av = String(a.card.customFieldValues?.[cfId] || '').toLowerCase();
+        const bv = String(b.card.customFieldValues?.[cfId] || '').toLowerCase();
+        return av.localeCompare(bv) * mult;
+      }
+      const av = String(a[key] ?? '').toLowerCase();
+      const bv = String(b[key] ?? '').toLowerCase();
+      return av.localeCompare(bv) * mult;
+    });
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'board-table-wrapper';
+
+    const sortArrow = (colKey) => {
+      if (key !== colKey) return '';
+      return `<span class="board-table-sort-arrow">${dir === 'asc' ? '▲' : '▼'}</span>`;
+    };
+
+    const customThs = customFields.map(cf =>
+      `<th data-sort-key="cf:${this.escapeHtml(cf.id)}">${this.escapeHtml(cf.name || cf.label || 'Field')}${sortArrow(`cf:${cf.id}`)}</th>`
+    ).join('');
+
+    const table = document.createElement('table');
+    table.className = 'board-table';
+    table.innerHTML = `
+      <thead>
+        <tr>
+          <th data-sort-key="subject">Subject${sortArrow('subject')}</th>
+          <th data-sort-key="body">Body${sortArrow('body')}</th>
+          <th data-sort-key="attachment">Attachment${sortArrow('attachment')}</th>
+          <th data-sort-key="sectionTitle">Section${sortArrow('sectionTitle')}</th>
+          <th data-sort-key="author">Author${sortArrow('author')}</th>
+          <th data-sort-key="reactions">Reactions${sortArrow('reactions')}</th>
+          ${customThs}
+          <th class="board-table-actions-col"></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    `;
+
+    table.querySelectorAll('thead th[data-sort-key]').forEach(th => {
+      th.addEventListener('click', () => {
+        const clickedKey = th.dataset.sortKey;
+        if (this.tableSortState.key === clickedKey) {
+          this.tableSortState.dir = this.tableSortState.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+          this.tableSortState = { key: clickedKey, dir: 'asc' };
+        }
+        this.sectionsTrack.innerHTML = '';
+        this.renderTableLayout();
+        this.syncBoardPermissionUI();
+      });
+    });
+
+    const tbody = table.querySelector('tbody');
+    if (rows.length === 0) {
+      const emptyTr = document.createElement('tr');
+      emptyTr.innerHTML = `<td colspan="${7 + customFields.length}" class="board-table-empty">No posts on this board yet.</td>`;
+      tbody.appendChild(emptyTr);
+    } else {
+      rows.forEach(row => {
+        const tr = document.createElement('tr');
+        tr.className = 'board-table-row';
+
+        const customTds = customFields.map(cf =>
+          `<td>${this.escapeHtml(row.card.customFieldValues?.[cf.id] || '—')}</td>`
+        ).join('');
+
+        tr.innerHTML = `
+          <td class="board-table-subject-cell">${this.escapeHtml(row.subject)}</td>
+          <td class="board-table-body-cell">${this.escapeHtml(row.body || '—')}</td>
+          <td>${row.card.attachment ? `<span class="board-table-att-pill">${this.escapeHtml(row.card.attachment.type || 'link')}</span> ${this.escapeHtml(row.attachment)}` : '—'}</td>
+          <td><span class="board-table-section-pill">${this.escapeHtml(row.sectionTitle)}</span></td>
+          <td>${this.escapeHtml(row.author)}</td>
+          <td>${row.reactions}</td>
+          ${customTds}
+          <td class="board-table-actions-cell">
+            <button type="button" class="board-table-menu-btn" aria-label="Post actions" title="Post actions">
+              <svg viewBox="0 0 32 32" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M16 10a3.143 3.143 0 1 1 0-6.286A3.143 3.143 0 0 1 16 10m0 9.143a3.143 3.143 0 1 1 0-6.286 3.143 3.143 0 0 1 0 6.286m-3.143 6a3.143 3.143 0 1 0 6.286 0 3.143 3.143 0 0 0-6.286 0"/></svg>
+            </button>
+          </td>
+        `;
+
+        tr.addEventListener('click', () => {
+          this.openCardDetailModal(row.card.id);
+        });
+
+        const menuBtn = tr.querySelector('.board-table-menu-btn');
+        menuBtn?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.openCardContextMenu(row.card, menuBtn, e);
+        });
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    wrapper.appendChild(table);
+    this.sectionsTrack.appendChild(wrapper);
+  }
+
+  ensureFreeformPosition(card, index) {
+    if (!card.customFieldValues || typeof card.customFieldValues !== 'object') {
+      card.customFieldValues = {};
+    }
+    const existing = card.customFieldValues._freeform;
+    if (existing && typeof existing.x === 'number' && typeof existing.y === 'number') {
+      if (!Array.isArray(existing.connections)) existing.connections = [];
+      return existing;
+    }
+    const col = index % 4;
+    const row = Math.floor(index / 4);
+    const created = {
+      x: 40 + col * 310,
+      y: 72 + row * 260,
+      connections: Array.isArray(existing?.connections) ? existing.connections : []
+    };
+    card.customFieldValues._freeform = created;
+    return created;
+  }
+
+  renderFreeformLayout() {
+    this._freeformConnectMode = Boolean(this._freeformConnectMode);
+    this._freeformSourceCardId = null;
+
+    const canvas = document.createElement('div');
+    canvas.className = 'freeform-canvas';
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'freeform-toolbar';
+    toolbar.innerHTML = `
+      <button type="button" id="freeformConnectBtn" class="freeform-tool-btn ${this._freeformConnectMode ? 'active' : ''}">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+        </svg>
+        <span>Connect posts</span>
+      </button>
+      <button type="button" id="freeformArrangeBtn" class="freeform-tool-btn">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+        </svg>
+        <span>Auto-arrange</span>
+      </button>
+      <span id="freeformStatusHint" class="freeform-status-hint" ${this._freeformConnectMode ? '' : 'hidden'}>Click source post to link</span>
+    `;
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svgLayer = document.createElementNS(svgNS, 'svg');
+    svgLayer.setAttribute('class', 'freeform-connectors-layer');
+    svgLayer.innerHTML = `
+      <defs>
+        <marker id="freeformArrow" markerWidth="10" markerHeight="10" refX="8" refY="3.5" orient="auto">
+          <polygon points="0 0, 9 3.5, 0 7" fill="#fec006"></polygon>
+        </marker>
+      </defs>
+    `;
+    canvas.appendChild(svgLayer);
+
+    const flatItems = [];
+    (this.state.sections || []).forEach(section => {
+      (section.cards || []).forEach(card => {
+        flatItems.push({ card, section });
+      });
+    });
+
+    const nodeMap = new Map();
+    let maxX = 1100;
+    let maxY = 720;
+
+    flatItems.forEach(({ card, section }, idx) => {
+      const pos = this.ensureFreeformPosition(card, idx);
+      maxX = Math.max(maxX, pos.x + 360);
+      maxY = Math.max(maxY, pos.y + 320);
+
+      const node = document.createElement('div');
+      node.className = 'freeform-node';
+      node.dataset.cardId = card.id;
+      node.style.left = `${pos.x}px`;
+      node.style.top = `${pos.y}px`;
+
+      const cardEl = this.renderCardElement(card, section.id);
+      cardEl.draggable = false;
+      node.appendChild(cardEl);
+      canvas.appendChild(node);
+      nodeMap.set(card.id, { node, card, section });
+    });
+
+    canvas.style.minWidth = `${maxX}px`;
+    canvas.style.minHeight = `${maxY}px`;
+
+    const redrawFreeformConnectors = () => {
+      svgLayer.querySelectorAll('path.freeform-connector-path').forEach(p => p.remove());
+      const cw = canvas.scrollWidth || maxX;
+      const ch = canvas.scrollHeight || maxY;
+      svgLayer.setAttribute('width', cw);
+      svgLayer.setAttribute('height', ch);
+
+      flatItems.forEach(({ card }) => {
+        const connections = card.customFieldValues?._freeform?.connections || [];
+        const srcEntry = nodeMap.get(card.id);
+        if (!srcEntry || connections.length === 0) return;
+
+        const sx = srcEntry.node.offsetLeft + srcEntry.node.offsetWidth / 2;
+        const sy = srcEntry.node.offsetTop + srcEntry.node.offsetHeight / 2;
+
+        connections.forEach(targetId => {
+          const dstEntry = nodeMap.get(targetId);
+          if (!dstEntry || targetId === card.id) return;
+
+          const tx = dstEntry.node.offsetLeft + dstEntry.node.offsetWidth / 2;
+          const ty = dstEntry.node.offsetTop + dstEntry.node.offsetHeight / 2;
+          const dx = Math.abs(tx - sx) * 0.45;
+          const c1x = sx + (tx >= sx ? dx : -dx);
+          const c2x = tx - (tx >= sx ? dx : -dx);
+
+          const path = document.createElementNS(svgNS, 'path');
+          path.setAttribute('class', 'freeform-connector-path');
+          path.setAttribute('d', `M ${sx} ${sy} C ${c1x} ${sy}, ${c2x} ${ty}, ${tx} ${ty}`);
+          path.setAttribute('marker-end', 'url(#freeformArrow)');
+          svgLayer.appendChild(path);
+        });
+      });
+    };
+
+    const statusHint = toolbar.querySelector('#freeformStatusHint');
+    const connectBtn = toolbar.querySelector('#freeformConnectBtn');
+    const arrangeBtn = toolbar.querySelector('#freeformArrangeBtn');
+
+    connectBtn?.addEventListener('click', () => {
+      this._freeformConnectMode = !this._freeformConnectMode;
+      this._freeformSourceCardId = null;
+      connectBtn.classList.toggle('active', this._freeformConnectMode);
+      nodeMap.forEach(({ node }) => node.classList.remove('is-connect-source'));
+      if (statusHint) {
+        statusHint.hidden = !this._freeformConnectMode;
+        statusHint.textContent = 'Click source post to link';
+      }
+    });
+
+    arrangeBtn?.addEventListener('click', () => {
+      flatItems.forEach(({ card, section }, idx) => {
+        const x = 40 + (idx % 4) * 310;
+        const y = 72 + Math.floor(idx / 4) * 260;
+        if (!card.customFieldValues) card.customFieldValues = {};
+        const prev = card.customFieldValues._freeform || {};
+        card.customFieldValues._freeform = { ...prev, x, y, connections: prev.connections || [] };
+        const entry = nodeMap.get(card.id);
+        if (entry) {
+          entry.node.style.left = `${x}px`;
+          entry.node.style.top = `${y}px`;
+        }
+        if (this.backend && this.backend.isConnected) {
+          this.backend.updatePost(card, section.id).catch(() => {});
+        }
+      });
+      this.saveState();
+      redrawFreeformConnectors();
+      this.showToast('Posts arranged cleanly');
+    });
+
+    // Pointer dragging & connection click handling
+    nodeMap.forEach(({ node, card, section }) => {
+      node.addEventListener('click', (e) => {
+        if (!this._freeformConnectMode) return;
+        if (e.target instanceof Element && e.target.closest('button, a, input, textarea, select')) return;
+        e.preventDefault();
+        e.stopPropagation();
+
+        if (!this._freeformSourceCardId) {
+          this._freeformSourceCardId = card.id;
+          node.classList.add('is-connect-source');
+          if (statusHint) statusHint.textContent = 'Click target post to toggle link';
+          return;
+        }
+
+        if (this._freeformSourceCardId === card.id) {
+          node.classList.remove('is-connect-source');
+          this._freeformSourceCardId = null;
+          if (statusHint) statusHint.textContent = 'Click source post to link';
+          return;
+        }
+
+        const srcEntry = nodeMap.get(this._freeformSourceCardId);
+        if (srcEntry) {
+          srcEntry.node.classList.remove('is-connect-source');
+          const srcCard = srcEntry.card;
+          if (!srcCard.customFieldValues) srcCard.customFieldValues = {};
+          const prev = srcCard.customFieldValues._freeform || this.ensureFreeformPosition(srcCard, 0);
+          const conns = Array.isArray(prev.connections) ? [...prev.connections] : [];
+          const existingIdx = conns.indexOf(card.id);
+          if (existingIdx >= 0) {
+            conns.splice(existingIdx, 1);
+            this.showToast('Connection removed');
+          } else {
+            conns.push(card.id);
+            this.showToast('Posts connected');
+          }
+          srcCard.customFieldValues._freeform = { ...prev, connections: conns };
+          this.saveState();
+          if (this.backend && this.backend.isConnected) {
+            this.backend.updatePost(srcCard, srcEntry.section.id).catch(() => {});
+          }
+          redrawFreeformConnectors();
+        }
+        this._freeformSourceCardId = null;
+        if (statusHint) statusHint.textContent = 'Click source post to link';
+      }, true);
+
+      node.addEventListener('pointerdown', (e) => {
+        if (this._freeformConnectMode) return;
+        if (e.button !== 0) return;
+        if (e.target instanceof Element && e.target.closest('button, a, input, textarea, select, [contenteditable="true"], .reaction-pill, .reaction-add-btn, .card-dots-btn')) {
+          return;
+        }
+
+        const startClientX = e.clientX;
+        const startClientY = e.clientY;
+        const origLeft = parseFloat(node.style.left) || 0;
+        const origTop = parseFloat(node.style.top) || 0;
+        let moved = false;
+
+        node.setPointerCapture?.(e.pointerId);
+
+        const onMove = (ev) => {
+          const dx = ev.clientX - startClientX;
+          const dy = ev.clientY - startClientY;
+          if (!moved && Math.hypot(dx, dy) > 4) {
+            moved = true;
+            node.classList.add('is-dragging');
+          }
+          if (!moved) return;
+
+          const nextX = Math.max(16, Math.round(origLeft + dx));
+          const nextY = Math.max(56, Math.round(origTop + dy));
+          node.style.left = `${nextX}px`;
+          node.style.top = `${nextY}px`;
+
+          canvas.style.minWidth = `${Math.max(parseInt(canvas.style.minWidth, 10) || 1100, nextX + 360)}px`;
+          canvas.style.minHeight = `${Math.max(parseInt(canvas.style.minHeight, 10) || 720, nextY + 320)}px`;
+          redrawFreeformConnectors();
+        };
+
+        const onUp = () => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          node.classList.remove('is-dragging');
+          if (!moved) return;
+
+          const finalX = parseFloat(node.style.left) || origLeft;
+          const finalY = parseFloat(node.style.top) || origTop;
+          if (!card.customFieldValues) card.customFieldValues = {};
+          const prev = card.customFieldValues._freeform || {};
+          card.customFieldValues._freeform = {
+            ...prev,
+            x: finalX,
+            y: finalY,
+            connections: Array.isArray(prev.connections) ? prev.connections : []
+          };
+          this.saveState();
+          if (this.backend && this.backend.isConnected) {
+            this.backend.updatePost(card, section.id).catch(() => {});
+          }
+        };
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+    });
+
+    this.sectionsTrack.appendChild(toolbar);
+    this.sectionsTrack.appendChild(canvas);
+    requestAnimationFrame(() => redrawFreeformConnectors());
+  }
+
+  getCardCoordinates(card) {
+    const mapMeta = card.customFieldValues?._map;
+    if (mapMeta && Number.isFinite(Number(mapMeta.lat)) && Number.isFinite(Number(mapMeta.lng))) {
+      return { lat: Number(mapMeta.lat), lng: Number(mapMeta.lng), name: mapMeta.name || '' };
+    }
+    const att = card.attachment;
+    if (att && att.type === 'location' && Number.isFinite(Number(att.lat)) && Number.isFinite(Number(att.lng))) {
+      return { lat: Number(att.lat), lng: Number(att.lng), name: att.title || att.address || '' };
+    }
+    return null;
+  }
+
+  renderMapLayout(retryCount = 0) {
+    if (this._leafletMap) {
+      this._leafletMap.remove();
+      this._leafletMap = null;
+    }
+
+    const allEntries = [];
+    (this.state.sections || []).forEach(section => {
+      (section.cards || []).forEach(card => {
+        allEntries.push({ card, section, coords: this.getCardCoordinates(card) });
+      });
+    });
+
+    const pinned = allEntries.filter(item => item.coords !== null);
+    const unpinned = allEntries.filter(item => item.coords === null);
+
+    const shell = document.createElement('div');
+    shell.className = 'board-map-shell';
+    shell.innerHTML = `
+      <div id="boardMapCanvas" class="board-map-canvas"></div>
+      <div class="board-map-toolbar">
+        <form id="mapSearchPlaceForm" class="board-map-search-form">
+          <input type="text" id="mapSearchPlaceInput" class="board-map-search-input" placeholder="Search place or address..." autocomplete="off" />
+          <button type="submit" id="mapSearchPlaceBtn" class="board-map-tool-btn">Search</button>
+        </form>
+        <button type="button" id="mapUnpinnedToggleBtn" class="board-map-tool-btn">
+          Unpinned (${unpinned.length})
+        </button>
+      </div>
+      <div id="mapPinBanner" class="board-map-pin-banner" hidden></div>
+      <div id="mapUnpinnedDrawer" class="board-map-unpinned-drawer" hidden></div>
+    `;
+
+    this.sectionsTrack.innerHTML = '';
+    this.sectionsTrack.appendChild(shell);
+
+    const mapEl = shell.querySelector('#boardMapCanvas');
+    if (typeof window.L === 'undefined') {
+      mapEl.innerHTML = '<div class="board-map-loading">Loading Leaflet map library...</div>';
+      if (retryCount < 10) {
+        setTimeout(() => {
+          if ((document.body.dataset.layoutFormat || '') === 'map') {
+            this.renderMapLayout(retryCount + 1);
+          }
+        }, 250);
+      }
+      return;
+    }
+
+    const map = window.L.map(mapEl, { zoomControl: true }).setView([20, 0], 2);
+    this._leafletMap = map;
+
+    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19
+    }).addTo(map);
+
+    const bounds = [];
+    pinned.forEach(({ card, section, coords }) => {
+      bounds.push([coords.lat, coords.lng]);
+      const marker = window.L.marker([coords.lat, coords.lng]).addTo(map);
+      const subject = this.escapeHtml(card.subject || card.title || 'Untitled');
+      const snippet = this.escapeHtml(this.getPlainBodySnippet(card).slice(0, 120));
+      const placeTag = coords.name ? `<div class="board-map-popup-place">${this.escapeHtml(coords.name)}</div>` : '';
+      const popupWrap = document.createElement('div');
+      popupWrap.className = 'board-map-popup';
+      popupWrap.innerHTML = `
+        ${placeTag}
+        <strong class="board-map-popup-title">${subject}</strong>
+        ${snippet ? `<p class="board-map-popup-body">${snippet}</p>` : ''}
+        <button type="button" class="board-map-popup-open-btn">Open post</button>
+      `;
+      popupWrap.querySelector('.board-map-popup-open-btn')?.addEventListener('click', () => {
+        this.openCardDetailModal(card.id);
+      });
+      marker.bindPopup(popupWrap);
+    });
+
+    if (bounds.length === 1) {
+      map.setView(bounds[0], 11);
+    } else if (bounds.length > 1) {
+      map.fitBounds(bounds, { padding: [48, 48], maxZoom: 12 });
+    }
+
+    let pendingPinTarget = null;
+    const pinBanner = shell.querySelector('#mapPinBanner');
+    const unpinnedDrawer = shell.querySelector('#mapUnpinnedDrawer');
+    const unpinnedToggleBtn = shell.querySelector('#mapUnpinnedToggleBtn');
+
+    const enterPinMode = (entry) => {
+      pendingPinTarget = entry;
+      if (unpinnedDrawer) unpinnedDrawer.hidden = true;
+      if (pinBanner) {
+        pinBanner.hidden = false;
+        pinBanner.innerHTML = `<span>Click anywhere on the map to pin <strong>${this.escapeHtml(entry.card.subject || entry.card.title || 'this post')}</strong></span> <button type="button" id="cancelMapPinBtn" class="board-map-cancel-pin-btn">Cancel</button>`;
+        pinBanner.querySelector('#cancelMapPinBtn')?.addEventListener('click', () => {
+          pendingPinTarget = null;
+          pinBanner.hidden = true;
+          mapEl.style.cursor = '';
+        });
+      }
+      mapEl.style.cursor = 'crosshair';
+    };
+
+    if (unpinnedDrawer) {
+      if (unpinned.length === 0) {
+        unpinnedDrawer.innerHTML = '<div class="board-map-unpinned-empty">All posts are pinned on the map.</div>';
+      } else {
+        unpinned.forEach(entry => {
+          const item = document.createElement('div');
+          item.className = 'board-map-unpinned-item';
+          item.innerHTML = `
+            <div class="board-map-unpinned-title">${this.escapeHtml(entry.card.subject || entry.card.title || 'Untitled')}</div>
+            <button type="button" class="board-map-pin-btn">Pin on map</button>
+          `;
+          item.querySelector('.board-map-pin-btn')?.addEventListener('click', () => enterPinMode(entry));
+          unpinnedDrawer.appendChild(item);
+        });
+      }
+    }
+
+    unpinnedToggleBtn?.addEventListener('click', () => {
+      if (unpinnedDrawer) unpinnedDrawer.hidden = !unpinnedDrawer.hidden;
+    });
+
+    map.on('click', (e) => {
+      if (!pendingPinTarget) return;
+      const { card, section } = pendingPinTarget;
+      const { lat, lng } = e.latlng;
+      if (!card.customFieldValues || typeof card.customFieldValues !== 'object') {
+        card.customFieldValues = {};
+      }
+      card.customFieldValues._map = {
+        lat: Number(lat.toFixed(6)),
+        lng: Number(lng.toFixed(6)),
+        name: ''
+      };
+      pendingPinTarget = null;
+      mapEl.style.cursor = '';
+      this.saveState();
+      if (this.backend && this.backend.isConnected) {
+        this.backend.updatePost(card, section.id).catch(() => {});
+      }
+      this.showToast('Post pinned on map!');
+      this.renderMapLayout();
+    });
+
+    shell.querySelector('#mapSearchPlaceForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const q = shell.querySelector('#mapSearchPlaceInput')?.value?.trim();
+      if (!q) return;
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          const lat = Number(data[0].lat);
+          const lng = Number(data[0].lon);
+          map.flyTo([lat, lng], 12);
+        } else {
+          this.showToast('Location not found');
+        }
+      } catch (err) {
+        this.showToast('Could not search location');
+      }
+    });
+
+    setTimeout(() => {
+      if (this._leafletMap === map) map.invalidateSize();
+    }, 60);
   }
 
   syncBoardPermissionUI() {
@@ -860,8 +1811,9 @@ export class PadlesShelfApp {
 
     let customFieldsHtml = '';
     if (card.customFieldValues && Object.keys(card.customFieldValues).length > 0) {
-      customFieldsHtml = '<div class="card-custom-fields-box">';
+      let cfChipsHtml = '';
       for (const [cfId, val] of Object.entries(card.customFieldValues)) {
+        if (cfId.startsWith('_') || (val && typeof val === 'object')) continue;
         if (val !== undefined && val !== null && val !== '') {
           const fieldDef = (this.state.customFields || []).find(f => f.id === cfId);
           const fieldName = fieldDef ? fieldDef.name : 'Field';
@@ -870,10 +1822,12 @@ export class PadlesShelfApp {
             const num = Math.min(10, Math.max(1, parseInt(val, 10) || 0));
             displayVal = '★'.repeat(num);
           }
-          customFieldsHtml += `<span class="card-cf-chip"><strong>${this.escapeHtml(fieldName)}:</strong> ${this.escapeHtml(String(displayVal))}</span>`;
+          cfChipsHtml += `<span class="card-cf-chip"><strong>${this.escapeHtml(fieldName)}:</strong> ${this.escapeHtml(String(displayVal))}</span>`;
         }
       }
-      customFieldsHtml += '</div>';
+      if (cfChipsHtml) {
+        customFieldsHtml = `<div class="card-custom-fields-box">${cfChipsHtml}</div>`;
+      }
     }
 
     // Render post emoji reactions pills + Add reaction button
@@ -3081,6 +4035,7 @@ export class PadlesShelfApp {
       this.detailCustomFieldsBox.innerHTML = '';
       if (card.customFieldValues && Object.keys(card.customFieldValues).length > 0) {
         for (const [cfId, val] of Object.entries(card.customFieldValues)) {
+          if (cfId.startsWith('_') || (val && typeof val === 'object')) continue;
           if (val !== undefined && val !== null && val !== '') {
             const fieldDef = (this.state.customFields || []).find(f => f.id === cfId);
             const fieldName = fieldDef ? fieldDef.name : 'Field';
@@ -3609,6 +4564,7 @@ export class PadlesShelfApp {
   }
 
   closeAvRecorderModal() {
+    this._pendingIconCallback = null;
     this.stopAnyRecording(false);
     this.stopActiveMediaStreams();
     this.cleanupAudioContext();
@@ -4232,6 +5188,15 @@ export class PadlesShelfApp {
       let uploaded = null;
       const r2Auth = this.getR2AuthContext();
 
+      if (this._pendingIconCallback && mediaType === 'image') {
+        const iconCallback = this._pendingIconCallback;
+        this._pendingIconCallback = null;
+        const iconUrl = await this.uploadBoardIconToR2(blob, filename);
+        this.closeAvRecorderModal();
+        if (iconUrl) iconCallback(iconUrl);
+        return;
+      }
+
       if (window.padlesR2) {
         uploaded = await window.padlesR2.uploadMedia(blob, {
           type: mediaType,
@@ -4382,6 +5347,7 @@ export class PadlesShelfApp {
   }
 
   closeDrawModal() {
+    this._pendingIconCallback = null;
     if (this.drawModal) {
       this.drawModal.hidden = true;
     }
@@ -4566,6 +5532,15 @@ export class PadlesShelfApp {
       const filename = `drawing_${Date.now()}.png`;
       let uploaded = null;
       const r2Auth = this.getR2AuthContext();
+
+      if (this._pendingIconCallback) {
+        const iconCallback = this._pendingIconCallback;
+        this._pendingIconCallback = null;
+        const iconUrl = await this.uploadBoardIconToR2(blob, filename);
+        this.closeDrawModal();
+        if (iconUrl) iconCallback(iconUrl);
+        return;
+      }
 
       if (window.padlesR2) {
         uploaded = await window.padlesR2.uploadMedia(blob, {
@@ -5684,9 +6659,13 @@ export class PadlesShelfApp {
       input.onchange = async (e) => {
         const file = e.target.files[0];
         if (file) {
-          const isImg = file.type.startsWith('image/');
-          const isVideo = file.type.startsWith('video/');
-          const isAudio = file.type.startsWith('audio/');
+          const isImg = file.type && file.type.startsWith('image/');
+          if (isImg && file.size > 10 * 1024 * 1024) {
+            this.showToast('Image uploads must be 10 MB or smaller');
+            return;
+          }
+          const isVideo = file.type && file.type.startsWith('video/');
+          const isAudio = file.type && file.type.startsWith('audio/');
           const mediaType = isImg ? 'image' : (isVideo ? 'video' : (isAudio ? 'audio' : 'file'));
 
           this.showToast(`Attaching ${file.name}...`);
@@ -5940,11 +6919,21 @@ export class PadlesShelfApp {
       mainPostBtn.addEventListener('touchcancel', () => mainPostBtn.classList.remove('is-pressed'), { passive: true });
     }
 
-    // Title & Body typing state for Publish button
-    this.titleInput.addEventListener('input', () => this.updatePublishButtonState());
+    // Title & Body typing state for Publish button + live draft auto-save
+    const persistDraftOnInput = () => {
+      if (this.activeDraftId && !this.editingCardId) {
+        this.syncActiveDraftFromInputs();
+        this.saveState();
+      }
+    };
+    this.titleInput.addEventListener('input', () => {
+      this.updatePublishButtonState();
+      persistDraftOnInput();
+    });
     this.bodyInput.addEventListener('input', () => {
       this.updatePublishButtonState();
       this.adjustBodyTextareaHeight();
+      persistDraftOnInput();
       const scrollArea = document.querySelector('.composer-scroll-area');
       if (scrollArea && scrollArea.scrollHeight > scrollArea.clientHeight) {
         scrollArea.scrollTop = scrollArea.scrollHeight;
@@ -6245,6 +7234,8 @@ export class PadlesShelfApp {
 
     // 2. Smart Mouse Wheel Horizontal Scroll
     container.addEventListener('wheel', (e) => {
+      const activeFmt = document.body.dataset.layoutFormat || 'columns';
+      if (['wall', 'grid', 'stream', 'rows', 'table', 'free', 'map'].includes(activeFmt)) return;
       if (container.scrollWidth <= container.clientWidth + 2) return;
 
       // Native trackpad horizontal swipe: let browser handle natively
@@ -6298,9 +7289,11 @@ export class PadlesShelfApp {
     let velocity = 0;
 
     const interactiveIgnoreSelector =
-      'button, a, input, textarea, select, [contenteditable="true"], .post-card, .add-post-btn, .add-section-btn, .section-menu-btn, .card-context-menu, .section-context-menu';
+      'button, a, input, textarea, select, [contenteditable="true"], .post-card, .add-post-btn, .add-section-btn, .section-menu-btn, .card-context-menu, .section-context-menu, .freeform-node, .freeform-toolbar, .board-map-shell';
 
     container.addEventListener('mousedown', (e) => {
+      const activeFmt = document.body.dataset.layoutFormat || 'columns';
+      if (activeFmt === 'free' || activeFmt === 'map') return;
       if (e.button !== 0) return;
       if (container.scrollWidth <= container.clientWidth + 2) return;
       if (e.target instanceof Element && e.target.closest(interactiveIgnoreSelector)) return;
@@ -7330,13 +8323,7 @@ export class PadlesShelfApp {
 
     // 3. Icon
     const icon = s.icon || '';
-    const iconEl = document.getElementById('boardIcon');
-    if (iconEl) {
-      iconEl.textContent = icon;
-      iconEl.style.display = icon ? 'inline-block' : 'none';
-    }
-    const iconDisplay = document.getElementById('settingCurrentIconDisplay');
-    if (iconDisplay) iconDisplay.textContent = icon || 'None';
+    this.applyBoardIcon(icon);
 
     // 4. Wallpaper
     this.applyWallpaper(s.wallpaper || this.state.board?.wallpaper || 'aurora');
@@ -7474,12 +8461,23 @@ export class PadlesShelfApp {
   }
 
   applyLayoutFormat(format) {
+    const formatNames = {
+      wall: 'Wall',
+      columns: 'Columns',
+      grid: 'Grid',
+      table: 'Table',
+      free: 'Freeform',
+      rows: 'Rows',
+      timeline: 'Timeline',
+      stream: 'Stream',
+      map: 'Map'
+    };
     document.body.dataset.layoutFormat = format;
-    const formatName = format.charAt(0).toUpperCase() + format.slice(1);
+    const displayName = formatNames[format] || (format.charAt(0).toUpperCase() + format.slice(1));
     const label = document.getElementById('currentFormatLabel');
-    if (label) label.textContent = format === 'columns' ? 'Columns' : formatName;
+    if (label) label.textContent = displayName;
     const caption = document.getElementById('currentFormatCaption');
-    if (caption) caption.textContent = format === 'columns' ? 'Columns' : formatName;
+    if (caption) caption.textContent = displayName;
 
     document.querySelectorAll('.format-card-btn').forEach(card => {
       card.classList.toggle('active', card.dataset.format === format);
@@ -7487,6 +8485,15 @@ export class PadlesShelfApp {
 
     if (!this.state.settings) this.state.settings = {};
     this.state.settings.layoutFormat = format;
+
+    if (
+      this.boardContainer &&
+      this.boardContainer.style.display !== 'none' &&
+      Array.isArray(this.state.sections) &&
+      !document.body.classList.contains('is-loading-board')
+    ) {
+      this.renderBoard();
+    }
   }
 
   applyAttribution(show) {
@@ -7700,6 +8707,12 @@ export class PadlesShelfApp {
             return;
           }
 
+          if (file.size > 10 * 1024 * 1024) {
+            this.showToast('Wallpaper image must be 10 MB or smaller');
+            e.target.value = '';
+            return;
+          }
+
           if (!window.padlesR2 || !window.padlesR2.isConfigured()) {
             this.showToast('Cloudflare R2 storage is not configured');
             e.target.value = '';
@@ -7897,6 +8910,10 @@ export class PadlesShelfApp {
       {
         title: 'Flags',
         emojis: ['🏁', '🚩', '🎌', '🏴', '🏳️', '🏳️‍🌈', '🏳️‍⚧️', '🇺🇸', '🇬🇧', '🇨🇦', '🇦🇺', '🇩🇪', '🇫🇷', '🇯🇵', '🇰🇷', '🇮🇳', '🇧🇷', '🇲🇽', '🇸🇬', '🇮🇩', '🇲🇾', '🇵🇭', '🇹🇭', '🇻🇳', '🇪🇸', '🇮🇹', '🇳🇱', '🇸🇪', '🇨🇭', '🇳🇴', '🇩🇰', '🇫🇮']
+      },
+      {
+        title: 'Science & STEM',
+        emojis: ['🔬', '🔭', '🧪', '🧫', '🧬', '⚗️', '⚛️', '🧲', '⚡', '🔋', '💡', '🌡️', '🩺', '💊', '💉', '🩸', '🩻', '🧠', '🦠', '🪐', '🌌', '☄️', '🛰️', '🚀', '🌍', '🌋', '🌊', '📐', '📏', '🧮', '📊', '📈', '🤖', '📡', '🧭', '⚙️']
       }
     ];
 
@@ -7906,26 +8923,11 @@ export class PadlesShelfApp {
     const setBoardIcon = (iconVal) => {
       if (!this.state.settings) this.state.settings = {};
       this.state.settings.icon = iconVal;
-      const iconEl = document.getElementById('boardIcon');
-      if (iconEl) {
-        if (iconVal && (iconVal.startsWith('http') || iconVal.startsWith('data:'))) {
-          const safeIconUrl = this.sanitizeUrl(iconVal);
-          if (safeIconUrl) {
-            iconEl.innerHTML = `<img src="${safeIconUrl}" style="width: 24px; height: 24px; border-radius: 6px; object-fit: cover; vertical-align: middle;" />`;
-          }
-        } else {
-          iconEl.textContent = iconVal;
-        }
-        iconEl.style.display = iconVal ? 'inline-block' : 'none';
-      }
-      const iconDisplay = document.getElementById('settingCurrentIconDisplay');
-      if (iconDisplay) iconDisplay.textContent = iconVal || 'None';
-      const iconTitle = document.getElementById('icon-panel-title');
-      if (iconTitle) iconTitle.textContent = iconVal || 'No icon';
+      this.applyBoardIcon(iconVal);
 
       this.saveState();
       this.syncSettingsToCloud();
-      this.showToast(iconVal ? `Board icon updated` : 'Board icon removed');
+      this.showToast(iconVal ? 'Board icon updated' : 'Board icon removed');
       this.backToMainSettings();
     };
 
@@ -7993,50 +8995,193 @@ export class PadlesShelfApp {
     });
 
     // Custom tab actions
-    document.getElementById('customIconSearchWebBtn')?.addEventListener('click', () => {
-      const q = prompt('Search image URL for icon:');
-      if (q && q.trim()) setBoardIcon(q.trim());
+    document.getElementById('customIconSearchWebBtn')?.addEventListener('click', async () => {
+      const q = window.prompt('Search web for an icon (keyword or image URL):');
+      const query = q?.trim();
+      if (!query) return;
+
+      if (query.startsWith('http://') || query.startsWith('https://')) {
+        try {
+          const parsed = new URL(query);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            setBoardIcon(parsed.href);
+            return;
+          }
+        } catch {
+          this.showToast('Please enter a valid http:// or https:// image URL');
+          return;
+        }
+      }
+
+      this.showToast(`Searching images for "${query}"...`);
+      try {
+        const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=1&prop=imageinfo&iiprop=url&iiurlwidth=128&format=json&origin=*&gsrsearch=${encodeURIComponent(query)}`;
+        const res = await fetch(apiUrl);
+        const data = await res.json();
+        const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
+        const thumbUrl = pages[0]?.imageinfo?.[0]?.thumburl || pages[0]?.imageinfo?.[0]?.url || '';
+        if (thumbUrl) {
+          setBoardIcon(thumbUrl);
+        } else {
+          this.showToast('No web image found for that query');
+        }
+      } catch (err) {
+        console.warn('[Padles] Icon web search failed:', err);
+        this.showToast('Web image search failed');
+      }
     });
 
     document.getElementById('customIconUploadBtn')?.addEventListener('click', () => {
+      if (!this.requireAuth('upload a custom board icon')) return;
       const inp = document.createElement('input');
       inp.type = 'file';
       inp.accept = 'image/*';
-      inp.onchange = (e) => {
+      inp.onchange = async (e) => {
         const file = e.target.files?.[0];
-        if (file) {
-          const reader = new FileReader();
-          reader.onload = (re) => {
-            setBoardIcon(re.target.result);
-          };
-          reader.readAsDataURL(file);
+        if (!file) return;
+        if (!file.type || !file.type.startsWith('image/')) {
+          this.showToast('Please select a valid image file');
+          return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+          this.showToast('Icon image must be 5 MB or smaller');
+          return;
+        }
+        this.showToast('Resizing and uploading icon to Cloudflare R2...');
+        try {
+          const url = await this.uploadBoardIconToR2(file, file.name);
+          if (url) setBoardIcon(url);
+        } catch (err) {
+          console.error('[Padles] Custom icon R2 upload failed:', err);
+          this.showToast(err.message || 'Failed to upload board icon');
         }
       };
       inp.click();
     });
 
     document.getElementById('customIconTakePhotoBtn')?.addEventListener('click', () => {
-      if (typeof this.openAVStudio === 'function') {
-        this.openAVStudio('photo');
-      } else {
-        this.showToast('Opening camera...');
-      }
+      if (!this.requireAuth('take a photo for board icon')) return;
+      this._pendingIconCallback = (url) => setBoardIcon(url);
+      this.openAvRecorderModal('photo');
     });
 
     document.getElementById('customIconDrawBtn')?.addEventListener('click', () => {
-      if (typeof this.openDrawingModal === 'function') {
-        this.openDrawingModal();
-      } else {
-        this.showToast('Opening whiteboard...');
-      }
+      if (!this.requireAuth('draw a board icon')) return;
+      this._pendingIconCallback = (url) => setBoardIcon(url);
+      this.openDrawModal();
     });
 
     document.getElementById('customIconLinkBtn')?.addEventListener('click', () => {
-      const url = prompt('Enter image URL for board icon:');
-      if (url && url.trim()) setBoardIcon(url.trim());
+      const raw = window.prompt('Enter image URL for board icon (https://...):');
+      const trimmed = raw?.trim();
+      if (!trimmed) return;
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+          this.showToast('Icon URL must start with http:// or https://');
+          return;
+        }
+        setBoardIcon(parsed.href);
+      } catch {
+        this.showToast('Please enter a valid http:// or https:// image URL');
+      }
     });
 
     renderEmojis('');
+  }
+
+  applyBoardIcon(iconVal) {
+    const icon = iconVal || '';
+    const isImage =
+      typeof icon === 'string' &&
+      (icon.startsWith('http://') || icon.startsWith('https://') || icon.startsWith('data:image'));
+
+    const iconEl = document.getElementById('boardIcon');
+    if (iconEl) {
+      if (isImage) {
+        const safeIconUrl = this.sanitizeUrl(icon);
+        if (safeIconUrl) {
+          iconEl.innerHTML = `<img src="${safeIconUrl}" style="width: 24px; height: 24px; border-radius: 6px; object-fit: cover; vertical-align: middle;" alt="Board icon" />`;
+        } else {
+          iconEl.textContent = '';
+        }
+      } else {
+        iconEl.textContent = icon;
+      }
+      iconEl.style.display = icon ? 'inline-block' : 'none';
+    }
+
+    const displayLabel = icon ? (isImage ? 'Custom image' : icon) : 'None';
+    const iconDisplay = document.getElementById('settingCurrentIconDisplay');
+    if (iconDisplay) iconDisplay.textContent = displayLabel;
+    const iconTitle = document.getElementById('icon-panel-title');
+    if (iconTitle) iconTitle.textContent = icon ? (isImage ? 'Custom image' : icon) : 'No icon';
+  }
+
+  async resizeImageToIconBlob(fileOrBlob, maxDim = 256) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const objUrl = URL.createObjectURL(fileOrBlob);
+      img.onload = () => {
+        URL.revokeObjectURL(objUrl);
+        let { width, height } = img;
+        if (!width || !height) {
+          resolve(fileOrBlob);
+          return;
+        }
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.max(1, Math.round(width * ratio));
+          height = Math.max(1, Math.round(height * ratio));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(fileOrBlob);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        canvas.toBlob(
+          (outBlob) => resolve(outBlob || fileOrBlob),
+          'image/png',
+          0.92
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objUrl);
+        reject(new Error('Invalid image file'));
+      };
+      img.src = objUrl;
+    });
+  }
+
+  async uploadBoardIconToR2(fileOrBlob, filename = 'board-icon.png') {
+    if (!this.requireAuth('upload a custom board icon')) {
+      return null;
+    }
+    if (fileOrBlob.size > 5 * 1024 * 1024) {
+      throw new Error('Icon image must be 5 MB or smaller');
+    }
+    if (!window.padlesR2 || !window.padlesR2.isConfigured()) {
+      throw new Error('Cloudflare R2 storage is not configured');
+    }
+    const r2Auth = this.getR2AuthContext();
+    if (!r2Auth?.authToken) {
+      throw new Error('Please sign in to upload a custom board icon');
+    }
+    const resizedBlob = await this.resizeImageToIconBlob(fileOrBlob, 256);
+    const outName = filename.replace(/\.[^.]+$/, '') + '.png';
+    const uploaded = await window.padlesR2.uploadMedia(resizedBlob, {
+      type: 'image',
+      filename: outName,
+      boardId: r2Auth.boardId,
+      userId: r2Auth.userId,
+      authToken: r2Auth.authToken,
+      category: 'board'
+    });
+    return uploaded.url;
   }
 
   initFormatSubview() {
@@ -9909,7 +11054,7 @@ export class PadlesShelfApp {
     if (pushHistory) {
       history.pushState({ view: 'landing' }, '', '?view=landing');
     }
-    document.title = 'Padles - Visual Collaboration for Creative Work and Education';
+    document.title = 'Padles — Visual Collaboration for Creative Work & Education';
   }
 
   initLanding() {
