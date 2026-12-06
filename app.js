@@ -1728,6 +1728,55 @@ export class PadlesShelfApp {
             <div class="card-poll-footer">${totalVotes} ${totalVotes === 1 ? 'vote' : 'votes'}${att.allowMultiple ? ' • Multiple choices allowed' : ''}</div>
           </div>
         `;
+      } else if (att.type === 'padles') {
+        attachmentHtml = `
+          <button type="button" class="card-padles-board-link" data-padles-board-id="${this.escapeHtml(att.boardId || '')}">
+            <div class="card-padles-board-icon" aria-hidden="true">
+              <svg viewBox="0 0 32 32" width="20" height="20" fill="currentColor"><path d="M5.333 4A2.667 2.667 0 0 0 2.667 6.667v18.666A2.667 2.667 0 0 0 5.333 28h21.334a2.667 2.667 0 0 0 2.666-2.667V6.667A2.667 2.667 0 0 0 26.667 4zm0 2.667h6.667V25.333H5.333zm9.334 0H26.667v8H14.667zm0 10.666H26.667v8H14.667z"/></svg>
+            </div>
+            <div class="card-padles-board-meta">
+              <span class="card-padles-board-kicker">Padles Board</span>
+              <strong class="card-padles-board-title">${this.escapeHtml(att.title || 'Open board')}</strong>
+            </div>
+            <span class="card-padles-board-arrow" aria-hidden="true">↗</span>
+          </button>
+        `;
+      } else if (att.type === 'album' && Array.isArray(att.items) && att.items.length > 0) {
+        const firstItem = att.items[0];
+        attachmentHtml = `
+          <div class="card-album-carousel" data-album-index="0">
+            <img src="${this.escapeHtml(firstItem.url)}" class="card-album-img" alt="${this.escapeHtml(firstItem.title || 'Album photo')}" />
+            ${att.items.length > 1 ? `
+              <button type="button" class="card-album-nav prev" aria-label="Previous photo">&#8249;</button>
+              <button type="button" class="card-album-nav next" aria-label="Next photo">&#8250;</button>
+            ` : ''}
+            <span class="card-album-counter">1 / ${att.items.length}</span>
+          </div>
+        `;
+      } else if (att.type === 'youtube' && att.embedUrl) {
+        const safeEmbed = this.sanitizeUrl(att.embedUrl);
+        attachmentHtml = safeEmbed ? `
+          <div class="card-youtube-embed">
+            <iframe src="${safeEmbed}" title="${this.escapeHtml(att.title || 'YouTube video')}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+          </div>
+        ` : '';
+      } else if (att.type === 'spotify' && att.embedUrl) {
+        const safeEmbed = this.sanitizeUrl(att.embedUrl);
+        attachmentHtml = safeEmbed ? `
+          <div class="card-spotify-embed">
+            <iframe src="${safeEmbed}" title="${this.escapeHtml(att.title || 'Spotify')}" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
+          </div>
+        ` : '';
+      } else if (att.type === 'ai-speech') {
+        attachmentHtml = `
+          <div class="card-speech-player">
+            <button type="button" class="card-speech-play-btn" aria-label="Play AI speech">
+              <span class="card-speech-play-icon">▶</span>
+              <span class="card-speech-btn-label">Play speech</span>
+            </button>
+            <div class="card-speech-preview">${this.escapeHtml((att.text || '').slice(0, 140))}${(att.text || '').length > 140 ? '…' : ''}</div>
+          </div>
+        `;
       } else if (att.type === 'audio') {
         attachmentHtml = `
           <div class="card-audio-container">
@@ -1948,6 +1997,53 @@ export class PadlesShelfApp {
       mediaAttachment.addEventListener('click', (e) => {
         e.stopPropagation();
         this.openCardDetailModal(card.id);
+      });
+    }
+
+    // Padles Board Linker click -> open linked board
+    const boardLinkBtn = el.querySelector('.card-padles-board-link');
+    if (boardLinkBtn && att?.boardId) {
+      boardLinkBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.openBoard(att.boardId);
+      });
+    }
+
+    // Photo Album Carousel navigation
+    const albumEl = el.querySelector('.card-album-carousel');
+    if (albumEl && att?.items?.length > 0) {
+      const albumImg = albumEl.querySelector('.card-album-img');
+      const albumCounter = albumEl.querySelector('.card-album-counter');
+      const setAlbumSlide = (nextIdx) => {
+        const total = att.items.length;
+        const wrapped = ((nextIdx % total) + total) % total;
+        albumEl.dataset.albumIndex = String(wrapped);
+        if (albumImg) {
+          albumImg.src = att.items[wrapped].url;
+          albumImg.alt = att.items[wrapped].title || 'Album photo';
+        }
+        if (albumCounter) albumCounter.textContent = `${wrapped + 1} / ${total}`;
+      };
+      albumEl.querySelector('.card-album-nav.prev')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setAlbumSlide((Number(albumEl.dataset.albumIndex) || 0) - 1);
+      });
+      albumEl.querySelector('.card-album-nav.next')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setAlbumSlide((Number(albumEl.dataset.albumIndex) || 0) + 1);
+      });
+      albumImg?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.openCardDetailModal(card.id);
+      });
+    }
+
+    // AI Speech inline synthesis playback
+    const speechPlayBtn = el.querySelector('.card-speech-play-btn');
+    if (speechPlayBtn && att?.type === 'ai-speech') {
+      speechPlayBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.toggleSpeechPlayback(att, speechPlayBtn);
       });
     }
 
@@ -3243,7 +3339,7 @@ export class PadlesShelfApp {
     if (!this.sectionContextMenu) return;
 
     this.sectionContextMenu.querySelectorAll('.menu-action-item').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+      btn.addEventListener('click', async (e) => {
         e.stopPropagation();
         const action = btn.dataset.action;
         const sectionId = this.activeSectionContextId;
@@ -3318,10 +3414,16 @@ export class PadlesShelfApp {
           case 'delete-section': {
             if (!this.requireAuth('delete sections')) return;
             if (this.state.sections.length <= 1) {
-              alert('Cannot delete the only section on the board.');
+              this.showToast('Cannot delete the only section on the board.');
               return;
             }
-            if (confirm(`Are you sure you want to delete "${section.title}" and all its posts?`)) {
+            const confirmed = await this.showConfirmModal({
+              title: 'Delete section?',
+              message: `Are you sure you want to delete "${section.title}" and all its posts? This cannot be undone.`,
+              confirmLabel: 'Delete section',
+              danger: true
+            });
+            if (confirmed) {
               this.state.sections = this.state.sections.filter(s => s.id !== sectionId);
               this.saveState();
               this.renderBoard();
@@ -3335,6 +3437,73 @@ export class PadlesShelfApp {
           }
         }
       });
+    });
+  }
+
+  showConfirmModal({ title = 'Confirm', message = '', confirmLabel = 'Confirm', cancelLabel = 'Cancel', danger = false } = {}) {
+    return new Promise((resolve) => {
+      let modal = document.getElementById('padlesConfirmModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'padlesConfirmModal';
+        modal.className = 'submodal-backdrop padles-confirm-backdrop';
+        modal.innerHTML = `
+          <div class="submodal-dialog padles-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="padlesConfirmTitle" aria-describedby="padlesConfirmMsg">
+            <div class="padles-confirm-header">
+              <h4 id="padlesConfirmTitle" class="padles-confirm-title"></h4>
+              <button type="button" id="padlesConfirmCloseBtn" class="modal-close" aria-label="Close">&times;</button>
+            </div>
+            <p id="padlesConfirmMsg" class="padles-confirm-message"></p>
+            <div class="padles-confirm-actions">
+              <button type="button" id="padlesConfirmCancelBtn" class="padles-confirm-cancel-btn"></button>
+              <button type="button" id="padlesConfirmOkBtn" class="padles-confirm-ok-btn"></button>
+            </div>
+          </div>
+        `;
+        document.body.appendChild(modal);
+      }
+
+      const titleEl = modal.querySelector('#padlesConfirmTitle');
+      const msgEl = modal.querySelector('#padlesConfirmMsg');
+      const cancelBtn = modal.querySelector('#padlesConfirmCancelBtn');
+      const okBtn = modal.querySelector('#padlesConfirmOkBtn');
+      const closeBtn = modal.querySelector('#padlesConfirmCloseBtn');
+
+      if (titleEl) titleEl.textContent = title;
+      if (msgEl) msgEl.textContent = message;
+      if (cancelBtn) cancelBtn.textContent = cancelLabel;
+      if (okBtn) {
+        okBtn.textContent = confirmLabel;
+        okBtn.classList.toggle('is-danger', Boolean(danger));
+      }
+
+      let settled = false;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        modal.hidden = true;
+        window.removeEventListener('keydown', onKeyDown, true);
+        resolve(result);
+      };
+
+      const onKeyDown = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          finish(false);
+        }
+      };
+
+      if (closeBtn) closeBtn.onclick = () => finish(false);
+      if (cancelBtn) cancelBtn.onclick = () => finish(false);
+      if (okBtn) okBtn.onclick = () => finish(true);
+      modal.onclick = (e) => {
+        if (e.target === modal) finish(false);
+      };
+
+      window.addEventListener('keydown', onKeyDown, true);
+      modal.hidden = false;
+      setTimeout(() => (danger ? cancelBtn : okBtn)?.focus(), 20);
     });
   }
 
@@ -3893,6 +4062,69 @@ export class PadlesShelfApp {
               if (cardId && optId) this.voteOnPoll(cardId, optId);
             });
           });
+        } else if (att.type === 'padles') {
+          this.detailMediaCanvas.innerHTML = `
+            <div style="width:90%; max-width:460px; background:rgba(255,255,255,0.1); backdrop-filter:blur(16px); border-radius:20px; padding:28px; text-align:center; color:#ffffff; display:flex; flex-direction:column; gap:14px; align-items:center;">
+              <span style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#fec006;">Padles Board</span>
+              <h2 style="margin:0; font-size:1.4rem;">${this.escapeHtml(att.title || 'Linked Board')}</h2>
+              <button type="button" id="detailOpenLinkedBoardBtn" class="detail-reaction-btn" style="background:#fec006; color:#111111; font-weight:700;">Open Board ↗</button>
+            </div>
+          `;
+          this.detailMediaCanvas.querySelector('#detailOpenLinkedBoardBtn')?.addEventListener('click', () => {
+            if (att.boardId) {
+              this.closeCardDetailModal?.();
+              this.openBoard(att.boardId);
+            }
+          });
+        } else if (att.type === 'album' && Array.isArray(att.items) && att.items.length > 0) {
+          this.detailMediaCanvas.innerHTML = `
+            <div class="card-album-carousel detail-album-carousel" data-album-index="0" style="width:90%; max-width:760px;">
+              <img src="${this.escapeHtml(att.items[0].url)}" class="card-album-img" style="max-height:66vh;" alt="${this.escapeHtml(att.items[0].title || 'Album photo')}" />
+              ${att.items.length > 1 ? `
+                <button type="button" class="card-album-nav prev" aria-label="Previous photo">&#8249;</button>
+                <button type="button" class="card-album-nav next" aria-label="Next photo">&#8250;</button>
+              ` : ''}
+              <span class="card-album-counter">1 / ${att.items.length}</span>
+            </div>
+          `;
+          const dCarousel = this.detailMediaCanvas.querySelector('.detail-album-carousel');
+          const dImg = dCarousel?.querySelector('.card-album-img');
+          const dCounter = dCarousel?.querySelector('.card-album-counter');
+          const moveDetailSlide = (nextIdx) => {
+            const total = att.items.length;
+            const wrapped = ((nextIdx % total) + total) % total;
+            dCarousel.dataset.albumIndex = String(wrapped);
+            if (dImg) dImg.src = att.items[wrapped].url;
+            if (dCounter) dCounter.textContent = `${wrapped + 1} / ${total}`;
+          };
+          dCarousel?.querySelector('.prev')?.addEventListener('click', () => moveDetailSlide((Number(dCarousel.dataset.albumIndex) || 0) - 1));
+          dCarousel?.querySelector('.next')?.addEventListener('click', () => moveDetailSlide((Number(dCarousel.dataset.albumIndex) || 0) + 1));
+        } else if (att.type === 'youtube' && att.embedUrl) {
+          const safeEmbed = this.sanitizeUrl(att.embedUrl);
+          this.detailMediaCanvas.innerHTML = safeEmbed ? `
+            <div class="card-youtube-embed" style="width:90%; max-width:800px; border-radius:16px;">
+              <iframe src="${safeEmbed}" title="${this.escapeHtml(att.title || 'YouTube')}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+            </div>
+          ` : '';
+        } else if (att.type === 'spotify' && att.embedUrl) {
+          const safeEmbed = this.sanitizeUrl(att.embedUrl);
+          this.detailMediaCanvas.innerHTML = safeEmbed ? `
+            <div class="card-spotify-embed" style="width:90%; max-width:520px;">
+              <iframe src="${safeEmbed}" title="${this.escapeHtml(att.title || 'Spotify')}" style="height:232px;" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>
+            </div>
+          ` : '';
+        } else if (att.type === 'ai-speech') {
+          this.detailMediaCanvas.innerHTML = `
+            <div class="card-speech-player detail-speech-player" style="width:90%; max-width:540px; background:rgba(255,255,255,0.1); backdrop-filter:blur(16px); color:#ffffff; padding:28px; border-radius:20px;">
+              <button type="button" class="card-speech-play-btn" aria-label="Play AI speech">
+                <span class="card-speech-play-icon">▶</span>
+                <span class="card-speech-btn-label">Play speech</span>
+              </button>
+              <div class="card-speech-preview" style="color:rgba(255,255,255,0.92); font-size:15px; line-height:1.6;">${this.escapeHtml(att.text || '')}</div>
+            </div>
+          `;
+          const btn = this.detailMediaCanvas.querySelector('.card-speech-play-btn');
+          btn?.addEventListener('click', () => this.toggleSpeechPlayback(att, btn));
         } else if (att.type === 'audio') {
           this.detailMediaCanvas.innerHTML = `
             <div style="display:flex; flex-direction:column; align-items:center; gap:20px; width:90%; max-width:520px; background:rgba(255,255,255,0.08); backdrop-filter:blur(16px); padding:36px 24px; border-radius:24px;">
@@ -4381,16 +4613,7 @@ export class PadlesShelfApp {
     switch (toolId) {
       case 'padles':
       case 'padlet':
-        this.composerState.attachment = {
-          type: 'padles',
-          provider: 'Padles Board',
-          title: 'Quantum Mechanics Lab — Padles',
-          domain: 'padles.com',
-          thumbnailUrl: 'https://images.unsplash.com/photo-1507413245164-6160d8298b31?w=600',
-          url: '#'
-        };
-        this.updateAttachmentPreviewUI();
-        this.showToast('Padles board linked!');
+        this.openPadlesBoardPickerModal();
         break;
       case 'upload':
         this.handleToolAction('upload');
@@ -4415,26 +4638,30 @@ export class PadlesShelfApp {
         break;
       case 'ai-speech':
       case 'aitalk':
-        this.openAvRecorderModal('audio');
+        this.openAiSpeechModal();
         break;
       case 'album':
       case 'photoalbum':
-        this.handleToolAction('upload');
+        this.handlePhotoAlbumUpload();
         break;
       case 'link':
         this.openLinkModal();
         break;
       case 'youtube':
       case 'videosearch':
-        this.openSearchModal('video');
+        this.openSearchModal('youtube');
         break;
       case 'image-search':
       case 'imagesearch':
+        this.openSearchModal('images');
+        break;
       case 'gif':
       case 'gifsearch':
+        this.openSearchModal('gif');
+        break;
       case 'web-search':
       case 'websearch':
-        this.openSearchModal('all');
+        this.openSearchModal('web');
         break;
       case 'draw':
         this.openDrawModal();
@@ -4444,15 +4671,7 @@ export class PadlesShelfApp {
         break;
       case 'spotify':
       case 'audiosearch':
-        this.composerState.attachment = {
-          type: 'audio',
-          provider: 'Spotify',
-          title: 'Physics Podcast: Audio Reflections Episode',
-          thumbnailUrl: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600',
-          url: '#'
-        };
-        this.updateAttachmentPreviewUI();
-        this.showToast('Spotify track attached!');
+        this.openSpotifyModal();
         break;
       case 'location':
       case 'locationsearch':
@@ -6196,40 +6415,64 @@ export class PadlesShelfApp {
     if (this.aiArtPreviewStage) this.aiArtPreviewStage.hidden = true;
     if (this.aiArtModalGenerateBtn) this.aiArtModalGenerateBtn.disabled = true;
 
-    // Curated high-res aesthetics mapped to style & prompt
-    const curatedCollections = [
-      'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=1000&auto=format&fit=crop',
-      'https://images.unsplash.com/photo-1506703719100-a0f3a48c0f86?w=1000&auto=format&fit=crop',
-      'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?w=1000&auto=format&fit=crop',
-      'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1000&auto=format&fit=crop',
-      'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=1000&auto=format&fit=crop',
-      'https://images.unsplash.com/photo-1531366936337-7c912a4589a7?w=1000&auto=format&fit=crop',
-      'https://images.unsplash.com/photo-1451187580459-43490279c0fa?w=1000&auto=format&fit=crop',
-      'https://images.unsplash.com/photo-1507413245164-6160d8298b31?w=1000&auto=format&fit=crop'
-    ];
+    const fullPrompt = `${promptText}, ${style} style`;
+    const baseSeed = Date.now() % 1000000;
+    const variants = [0, 1, 2, 3].map((idx) => {
+      const seed = baseSeed + idx * 73;
+      return `https://image.pollinations.ai/prompt/${encodeURIComponent(fullPrompt)}?width=768&height=768&seed=${seed}&nologo=true`;
+    });
 
-    let chosenUrl = curatedCollections[Math.floor(Math.random() * curatedCollections.length)];
-    const seed = Date.now();
-    chosenUrl += (chosenUrl.includes('?') ? '&' : '?') + `seed=${seed}`;
-
-    // Simulate generation time for authentic feel
-    await new Promise(r => setTimeout(r, 650));
-
-    if (this.aiArtResultImg) {
-      this.aiArtResultImg.src = chosenUrl;
-    }
-
-    this.currentAiArtAttachment = {
-      type: 'image',
-      provider: `AI Generated (${style})`,
-      category: 'AI Art',
-      title: promptText,
-      domain: 'padles.ai',
-      thumbnailUrl: chosenUrl,
-      url: chosenUrl,
-      prompt: promptText,
-      style: style
+    const selectVariant = (chosenUrl) => {
+      if (this.aiArtResultImg) {
+        this.aiArtResultImg.src = chosenUrl;
+      }
+      this.currentAiArtAttachment = {
+        type: 'image',
+        provider: `AI Image (${style})`,
+        category: 'AI Art',
+        title: promptText,
+        domain: 'image.pollinations.ai',
+        thumbnailUrl: chosenUrl,
+        url: chosenUrl,
+        prompt: promptText,
+        style: style
+      };
     };
+
+    // Preload primary image cleanly before revealing stage
+    await new Promise((resolve) => {
+      const probe = new Image();
+      const timer = setTimeout(resolve, 6000);
+      probe.onload = () => { clearTimeout(timer); resolve(); };
+      probe.onerror = () => { clearTimeout(timer); resolve(); };
+      probe.src = variants[0];
+    });
+
+    selectVariant(variants[0]);
+
+    if (this.aiArtPreviewStage) {
+      let gridEl = this.aiArtPreviewStage.querySelector('#aiArtVariantsGrid');
+      if (!gridEl) {
+        gridEl = document.createElement('div');
+        gridEl.id = 'aiArtVariantsGrid';
+        gridEl.className = 'ai-art-variants-grid';
+        const actionsBar = this.aiArtPreviewStage.querySelector('.ai-art-actions-bar');
+        this.aiArtPreviewStage.insertBefore(gridEl, actionsBar || null);
+      }
+      gridEl.innerHTML = '';
+      variants.forEach((url, idx) => {
+        const thumbBtn = document.createElement('button');
+        thumbBtn.type = 'button';
+        thumbBtn.className = `ai-art-variant-btn ${idx === 0 ? 'active' : ''}`;
+        thumbBtn.innerHTML = `<img src="${url}" alt="AI variation ${idx + 1}" />`;
+        thumbBtn.addEventListener('click', () => {
+          gridEl.querySelectorAll('.ai-art-variant-btn').forEach(b => b.classList.remove('active'));
+          thumbBtn.classList.add('active');
+          selectVariant(url);
+        });
+        gridEl.appendChild(thumbBtn);
+      });
+    }
 
     if (this.aiArtLoadingShimmer) this.aiArtLoadingShimmer.hidden = true;
     if (this.aiArtPreviewStage) this.aiArtPreviewStage.hidden = false;
@@ -6724,16 +6967,62 @@ export class PadlesShelfApp {
      Search & Multi-Tool Attachment Modal
      ======================================================================== */
 
-  openSearchModal(toolType) {
+  openSearchModal(toolType = 'images') {
+    const normalized = toolType === 'video' ? 'youtube' : (toolType === 'all' ? 'images' : toolType);
+    this._activeSearchTab = normalized || 'images';
+
     this.searchAttachmentModal.hidden = false;
     this.searchAttachmentModal.classList.add('is-open');
-    this.mediaQueryInput.value = '';
-    this.mediaSearchResults.innerHTML = '';
-    this.mediaQueryInput.placeholder = toolType === 'video' ? 'Search YouTube videos...' : 'Search web or images...';
-    this.mediaQueryInput.focus();
 
-    // Default suggestions
-    this.performMediaSearch('physics');
+    const modalBody = this.searchAttachmentModal.querySelector('.submodal-body');
+    const searchRow = modalBody?.querySelector('.submodal-search-row');
+    if (modalBody && searchRow && !modalBody.querySelector('.search-modal-tabs')) {
+      const tabsBar = document.createElement('div');
+      tabsBar.className = 'search-modal-tabs';
+      tabsBar.innerHTML = `
+        <button type="button" class="search-modal-tab-btn" data-search-tab="images">Images</button>
+        <button type="button" class="search-modal-tab-btn" data-search-tab="gif">GIFs</button>
+        <button type="button" class="search-modal-tab-btn" data-search-tab="youtube">YouTube</button>
+        <button type="button" class="search-modal-tab-btn" data-search-tab="web">Web</button>
+      `;
+      modalBody.insertBefore(tabsBar, searchRow);
+      tabsBar.querySelectorAll('.search-modal-tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          this.setSearchModalTab(btn.dataset.searchTab);
+        });
+      });
+    }
+
+    this.setSearchModalTab(this._activeSearchTab);
+    this.mediaQueryInput.value = '';
+    this.mediaQueryInput.focus();
+  }
+
+  setSearchModalTab(tab) {
+    this._activeSearchTab = tab || 'images';
+    const placeholders = {
+      images: 'Search Wikimedia Commons images...',
+      gif: 'Search GIFs or paste a .gif URL...',
+      youtube: 'Paste a YouTube URL (youtube.com / youtu.be) or search topic...',
+      web: 'Search Wikipedia articles or paste a URL...'
+    };
+    if (this.mediaQueryInput) {
+      this.mediaQueryInput.placeholder = placeholders[this._activeSearchTab] || 'Search...';
+    }
+    this.searchAttachmentModal?.querySelectorAll('.search-modal-tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.searchTab === this._activeSearchTab);
+    });
+
+    const currentQ = (this.mediaQueryInput?.value || '').trim();
+    if (this._activeSearchTab === 'youtube' && !currentQ) {
+      this.mediaSearchResults.innerHTML = `
+        <div class="search-empty-hint">
+          Paste any <code>youtube.com/watch?v=...</code> or <code>youtu.be/...</code> link above to embed the video directly, or type a topic to search YouTube.
+        </div>
+      `;
+      return;
+    }
+    this.performMediaSearch(currentQ || 'physics', this._activeSearchTab);
   }
 
   closeSearchModal() {
@@ -6741,85 +7030,572 @@ export class PadlesShelfApp {
     this.searchAttachmentModal.classList.remove('is-open');
   }
 
-  async performMediaSearch(query) {
-    this.mediaSearchResults.innerHTML = '<div style="grid-column: span 2; text-align: center; color: #888;">Searching...</div>';
-
+  extractYouTubeVideoId(rawUrl) {
     try {
-      // Connect to the Padlet search API endpoint reverse-engineered earlier!
-      const res = await fetch(`https://disco.padlet.com/api/1/images?q=${encodeURIComponent(query)}&locale=en-US`);
-      const data = await res.json();
-      const images = data?.data?.images || [];
+      const u = new URL(rawUrl.trim());
+      if (u.hostname.includes('youtu.be')) {
+        const seg = u.pathname.split('/').filter(Boolean)[0];
+        return seg && /^[a-zA-Z0-9_-]{6,15}$/.test(seg) ? seg : null;
+      }
+      if (u.hostname.includes('youtube.com')) {
+        if (u.searchParams.get('v')) return u.searchParams.get('v');
+        const parts = u.pathname.split('/').filter(Boolean);
+        if ((parts[0] === 'embed' || parts[0] === 'shorts') && parts[1]) return parts[1];
+      }
+    } catch {
+      return null;
+    }
+    return null;
+  }
 
-      this.mediaSearchResults.innerHTML = '';
+  async performMediaSearch(query, toolType = this._activeSearchTab || 'images') {
+    const q = (query || '').trim();
+    if (!q) return;
+    const tab = toolType || 'images';
+    this.mediaSearchResults.innerHTML = '<div style="grid-column: span 2; text-align: center; color: #888; padding: 18px;">Searching...</div>';
 
-      if (images.length === 0) {
-        this.mediaSearchResults.innerHTML = '<div style="grid-column: span 2; text-align: center; color: #888;">No results found.</div>';
+    // Direct URL paste support for YouTube / GIF / Web
+    if (q.startsWith('http://') || q.startsWith('https://')) {
+      const ytId = this.extractYouTubeVideoId(q);
+      if (ytId) {
+        let title = 'YouTube Video';
+        let thumb = `https://i.ytimg.com/vi/${ytId}/hqdefault.jpg`;
+        try {
+          const oembed = await fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(q)}&format=json`);
+          if (oembed.ok) {
+            const info = await oembed.json();
+            if (info.title) title = info.title;
+            if (info.thumbnail_url) thumb = info.thumbnail_url;
+          }
+        } catch { /* fallback title/thumb */ }
+
+        this.composerState.attachment = {
+          type: 'youtube',
+          provider: 'YouTube',
+          videoId: ytId,
+          title,
+          url: q,
+          embedUrl: `https://www.youtube.com/embed/${ytId}`,
+          thumbnailUrl: thumb
+        };
+        this.updateAttachmentPreviewUI();
+        this.updatePublishButtonState();
+        this.closeSearchModal();
+        this.showToast('YouTube video attached!');
         return;
       }
 
-      images.slice(0, 8).forEach(img => {
+      if (tab === 'gif' || /\.gif(\?|$)/i.test(q) || tab === 'images') {
+        try {
+          const parsed = new URL(q);
+          this.composerState.attachment = {
+            type: 'image',
+            provider: tab === 'gif' ? 'GIF' : 'Image URL',
+            title: parsed.pathname.split('/').pop() || 'Image',
+            url: parsed.href,
+            thumbnailUrl: parsed.href
+          };
+          this.updateAttachmentPreviewUI();
+          this.updatePublishButtonState();
+          this.closeSearchModal();
+          this.showToast('Image attached!');
+          return;
+        } catch { /* fall through */ }
+      }
+
+      try {
+        const parsed = new URL(q);
+        this.composerState.attachment = {
+          type: 'link',
+          provider: 'Web Link',
+          title: parsed.hostname,
+          domain: parsed.hostname,
+          url: parsed.href
+        };
+        this.updateAttachmentPreviewUI();
+        this.updatePublishButtonState();
+        this.closeSearchModal();
+        this.showToast('Link attached!');
+        return;
+      } catch { /* fall through */ }
+    }
+
+    if (tab === 'youtube') {
+      const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+      this.mediaSearchResults.innerHTML = `
+        <div class="search-empty-hint">
+          <p style="margin:0 0 10px 0;">Paste a <strong>YouTube video URL</strong> into the search box above to embed it directly on your card.</p>
+          <a href="${ytSearchUrl}" target="_blank" rel="noopener noreferrer" class="btn-submodal-search" style="display:inline-block; text-decoration:none;">Open "${this.escapeHtml(q)}" on YouTube ↗</a>
+        </div>
+      `;
+      return;
+    }
+
+    if (tab === 'web') {
+      try {
+        const res = await fetch(`https://en.wikipedia.org/w/api.php?action=opensearch&limit=8&namespace=0&format=json&origin=*&search=${encodeURIComponent(q)}`);
+        const data = await res.json();
+        const titles = Array.isArray(data?.[1]) ? data[1] : [];
+        const descs = Array.isArray(data?.[2]) ? data[2] : [];
+        const urls = Array.isArray(data?.[3]) ? data[3] : [];
+
+        this.mediaSearchResults.innerHTML = '';
+        if (titles.length === 0) {
+          this.mediaSearchResults.innerHTML = '<div style="grid-column: span 2; text-align: center; color: #888;">No web articles found.</div>';
+          return;
+        }
+
+        titles.forEach((title, idx) => {
+          const url = urls[idx];
+          const desc = descs[idx] || 'en.wikipedia.org';
+          const item = document.createElement('div');
+          item.className = 'media-result-item web-result-item';
+          item.innerHTML = `
+            <div class="web-result-domain">en.wikipedia.org</div>
+            <div class="media-result-title">${this.escapeHtml(title)}</div>
+            <div class="web-result-desc">${this.escapeHtml(desc)}</div>
+          `;
+          item.addEventListener('click', () => {
+            this.composerState.attachment = {
+              type: 'link',
+              provider: 'Web Search',
+              title,
+              caption: desc,
+              url,
+              domain: 'en.wikipedia.org'
+            };
+            this.updateAttachmentPreviewUI();
+            this.updatePublishButtonState();
+            this.closeSearchModal();
+            this.showToast('Web article attached!');
+          });
+          this.mediaSearchResults.appendChild(item);
+        });
+      } catch (err) {
+        this.mediaSearchResults.innerHTML = '<div style="grid-column: span 2; text-align: center; color: #ef4444;">Web search unavailable right now.</div>';
+      }
+      return;
+    }
+
+    // Images or GIFs via CORS-safe Wikimedia Commons API
+    try {
+      const searchQ = tab === 'gif' ? `${q} gif` : q;
+      const apiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url|mime&iiurlwidth=400&format=json&origin=*&gsrsearch=${encodeURIComponent(searchQ)}`;
+      const res = await fetch(apiUrl);
+      const data = await res.json();
+      const pages = data?.query?.pages ? Object.values(data.query.pages) : [];
+
+      const valid = pages
+        .map(p => {
+          const info = p.imageinfo?.[0];
+          return {
+            title: (p.title || '').replace(/^File:/, ''),
+            url: info?.url || '',
+            thumb: info?.thumburl || info?.url || '',
+            mime: info?.mime || ''
+          };
+        })
+        .filter(item => item.url && /^image\//.test(item.mime))
+        .filter(item => tab !== 'gif' || item.mime === 'image/gif' || /\.gif$/i.test(item.url));
+
+      this.mediaSearchResults.innerHTML = '';
+      if (valid.length === 0) {
+        this.mediaSearchResults.innerHTML = `<div style="grid-column: span 2; text-align: center; color: #888;">No ${tab === 'gif' ? 'GIFs' : 'images'} found. Try another keyword or paste a direct image URL.</div>`;
+        return;
+      }
+
+      valid.slice(0, 8).forEach(img => {
         const item = document.createElement('div');
         item.className = 'media-result-item';
         item.innerHTML = `
-          <img src="${img.thumbnail_url || img.url}" class="media-result-thumb" alt="${this.escapeHtml(img.title)}" />
+          <img src="${this.escapeHtml(tab === 'gif' ? img.url : img.thumb)}" class="media-result-thumb" alt="${this.escapeHtml(img.title)}" loading="lazy" />
           <div class="media-result-title">${this.escapeHtml(img.title)}</div>
         `;
         item.addEventListener('click', () => {
           this.composerState.attachment = {
-            type: 'link',
-            provider: img.provider_name || 'Web',
+            type: 'image',
+            provider: tab === 'gif' ? 'GIF' : 'Wikimedia Commons',
             title: img.title,
-            thumbnailUrl: img.thumbnail_url || img.url,
-            url: img.source_url || img.url,
-            domain: new URL(img.source_url || img.url).hostname
+            thumbnailUrl: tab === 'gif' ? img.url : img.thumb,
+            url: img.url,
+            domain: 'commons.wikimedia.org'
           };
           this.updateAttachmentPreviewUI();
+          this.updatePublishButtonState();
           this.closeSearchModal();
-          this.showToast('Attachment added!');
+          this.showToast(tab === 'gif' ? 'GIF attached!' : 'Image attached!');
         });
         this.mediaSearchResults.appendChild(item);
       });
     } catch (err) {
-      // Offline fallback mock results
-      this.mediaSearchResults.innerHTML = `
-        <div class="media-result-item" onclick="app.attachMockVideo('Newton\\'s Cradle Demonstration')">
-          <img src="https://images.unsplash.com/photo-1518770660439-4636190af475?w=300" class="media-result-thumb" />
-          <div class="media-result-title">Newton's Cradle Demonstration (YouTube)</div>
-        </div>
-        <div class="media-result-item" onclick="app.attachMockLink('Science Journal Research')">
-          <img src="https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=300" class="media-result-thumb" />
-          <div class="media-result-title">Science Journal Article (Web)</div>
-        </div>
-      `;
+      this.mediaSearchResults.innerHTML = '<div style="grid-column: span 2; text-align: center; color: #ef4444;">Image search failed. Try pasting a direct image URL.</div>';
     }
   }
 
-  attachMockVideo(title) {
-    this.composerState.attachment = {
-      type: 'video',
-      provider: 'YouTube',
-      title: title,
-      caption: title,
-      thumbnailUrl: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=600&auto=format&fit=crop&q=80',
-      videoUrl: 'https://youtube.com'
+  async openPadlesBoardPickerModal() {
+    let modal = document.getElementById('padlesBoardPickerModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'padlesBoardPickerModal';
+      modal.className = 'submodal-backdrop';
+      modal.innerHTML = `
+        <div class="submodal-dialog tool-picker-modal">
+          <div class="submodal-header">
+            <h4>Link a Padles Board</h4>
+            <button type="button" class="modal-close" id="closePadlesPickerBtn">&times;</button>
+          </div>
+          <div class="submodal-body">
+            <input type="text" id="padlesPickerSearchInput" class="tool-modal-input" placeholder="Search your boards..." autocomplete="off" />
+            <div id="padlesPickerList" class="tool-picker-list"></div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      modal.querySelector('#closePadlesPickerBtn')?.addEventListener('click', () => { modal.hidden = true; });
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+    }
+
+    const listEl = modal.querySelector('#padlesPickerList');
+    const searchEl = modal.querySelector('#padlesPickerSearchInput');
+    modal.hidden = false;
+    if (searchEl) searchEl.value = '';
+    if (listEl) listEl.innerHTML = '<div class="tool-picker-empty">Loading boards...</div>';
+
+    let boards = [];
+    try {
+      if (this.backend?.listBoards) {
+        boards = await this.backend.listBoards('made_by_me');
+      } else if (Array.isArray(this.dashboardBoards)) {
+        boards = this.dashboardBoards;
+      }
+    } catch {
+      boards = Array.isArray(this.dashboardBoards) ? this.dashboardBoards : [];
+    }
+
+    const renderList = (q = '') => {
+      const term = q.trim().toLowerCase();
+      const filtered = (boards || []).filter(b =>
+        !term || String(b.title || '').toLowerCase().includes(term)
+      );
+      listEl.innerHTML = '';
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="tool-picker-empty">No boards found.</div>';
+        return;
+      }
+      filtered.forEach(b => {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'tool-picker-row';
+        row.innerHTML = `
+          <span class="tool-picker-row-title">${this.escapeHtml(b.title || 'Untitled Board')}</span>
+          <span class="tool-picker-row-sub">${this.escapeHtml(b.author || 'Board')}</span>
+        `;
+        row.addEventListener('click', () => {
+          this.composerState.attachment = {
+            type: 'padles',
+            provider: 'Padles Board',
+            boardId: b.id,
+            title: b.title || 'Untitled Board',
+            url: this.buildBoardUrl(b.id, b.title || '', b.author || ''),
+            domain: window.location.host
+          };
+          this.updateAttachmentPreviewUI();
+          this.updatePublishButtonState();
+          modal.hidden = true;
+          this.showToast('Padles board linked!');
+        });
+        listEl.appendChild(row);
+      });
     };
-    this.updateAttachmentPreviewUI();
-    this.closeSearchModal();
-    this.showToast('YouTube video attached!');
+
+    if (searchEl) {
+      searchEl.oninput = () => renderList(searchEl.value);
+      searchEl.focus();
+    }
+    renderList('');
   }
 
-  attachMockLink(title) {
-    this.composerState.attachment = {
-      type: 'link',
-      provider: 'Web Link',
-      title: title,
-      domain: 'science.org',
-      thumbnailUrl: 'https://images.unsplash.com/photo-1532094349884-543bc11b234d?w=600&auto=format&fit=crop&q=80',
-      url: 'https://science.org'
+  handlePhotoAlbumUpload() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.multiple = true;
+    input.onchange = async (e) => {
+      const files = Array.from(e.target.files || []).filter(f => f.type?.startsWith('image/'));
+      if (files.length === 0) return;
+
+      const selected = files.slice(0, 10);
+      if (files.length > 10) {
+        this.showToast('Albums support up to 10 photos — using first 10');
+      }
+
+      const items = [];
+      this.showToast(`Uploading ${selected.length} photo${selected.length > 1 ? 's' : ''}...`);
+      const r2Auth = this.getR2AuthContext();
+
+      for (const file of selected) {
+        if (file.size > 10 * 1024 * 1024) {
+          this.showToast(`Skipped ${file.name} (> 10 MB)`);
+          continue;
+        }
+        try {
+          let uploadedUrl = '';
+          if (window.padlesR2 && window.padlesR2.isConfigured() && r2Auth?.authToken) {
+            const uploaded = await window.padlesR2.uploadMedia(file, {
+              type: 'image',
+              filename: file.name,
+              boardId: r2Auth.boardId,
+              userId: r2Auth.userId,
+              authToken: r2Auth.authToken,
+              category: 'board'
+            });
+            uploadedUrl = uploaded.url;
+          } else {
+            uploadedUrl = URL.createObjectURL(file);
+          }
+          items.push({ url: uploadedUrl, title: file.name, size: file.size });
+        } catch (err) {
+          console.warn('Album photo upload failed:', err);
+        }
+      }
+
+      if (items.length === 0) {
+        this.showToast('No photos could be uploaded');
+        return;
+      }
+
+      this.composerState.attachment = {
+        type: 'album',
+        provider: 'Photo Album',
+        title: `Photo album (${items.length})`,
+        thumbnailUrl: items[0].url,
+        url: items[0].url,
+        items
+      };
+      this.updateAttachmentPreviewUI();
+      this.updatePublishButtonState();
+      this.showToast(`Attached ${items.length}-photo album!`);
     };
-    this.updateAttachmentPreviewUI();
-    this.closeSearchModal();
-    this.showToast('Web link attached!');
+    input.click();
+  }
+
+  openSpotifyModal() {
+    let modal = document.getElementById('spotifyToolModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'spotifyToolModal';
+      modal.className = 'submodal-backdrop';
+      modal.innerHTML = `
+        <div class="submodal-dialog tool-picker-modal">
+          <div class="submodal-header">
+            <h4>Attach Spotify</h4>
+            <button type="button" class="modal-close" id="closeSpotifyModalBtn">&times;</button>
+          </div>
+          <form class="submodal-body" id="spotifyToolForm">
+            <label style="font-size:12px; opacity:0.8;">Paste a Spotify track, album, playlist, or podcast episode URL:</label>
+            <input type="url" id="spotifyUrlInput" class="tool-modal-input" placeholder="https://open.spotify.com/track/..." required />
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
+              <button type="submit" class="btn-submodal-search">Attach Spotify</button>
+            </div>
+          </form>
+        </div>
+      `;
+      document.body.appendChild(modal);
+      modal.querySelector('#closeSpotifyModalBtn')?.addEventListener('click', () => { modal.hidden = true; });
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+      modal.querySelector('#spotifyToolForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const raw = modal.querySelector('#spotifyUrlInput')?.value?.trim() || '';
+        const match = raw.match(/^https?:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode|show)\/([a-zA-Z0-9]+)/i);
+        if (!match) {
+          this.showToast('Please paste a valid open.spotify.com URL');
+          return;
+        }
+        const kind = match[1].toLowerCase();
+        const id = match[2];
+        const embedUrl = `https://open.spotify.com/embed/${kind}/${id}`;
+        let title = `Spotify ${kind}`;
+        try {
+          const res = await fetch(`https://open.spotify.com/oembed?url=${encodeURIComponent(raw)}`);
+          if (res.ok) {
+            const info = await res.json();
+            if (info.title) title = info.title;
+          }
+        } catch { /* fallback title */ }
+
+        this.composerState.attachment = {
+          type: 'spotify',
+          provider: 'Spotify',
+          title,
+          url: raw,
+          embedUrl
+        };
+        this.updateAttachmentPreviewUI();
+        this.updatePublishButtonState();
+        modal.hidden = true;
+        this.showToast('Spotify embed attached!');
+      });
+    }
+
+    const inp = modal.querySelector('#spotifyUrlInput');
+    if (inp) inp.value = '';
+    modal.hidden = false;
+    setTimeout(() => inp?.focus(), 40);
+  }
+
+  openAiSpeechModal() {
+    if (typeof window.speechSynthesis === 'undefined') {
+      this.showToast('Text-to-speech is not supported in this browser');
+      return;
+    }
+
+    let modal = document.getElementById('aiSpeechToolModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'aiSpeechToolModal';
+      modal.className = 'submodal-backdrop';
+      modal.innerHTML = `
+        <div class="submodal-dialog tool-picker-modal">
+          <div class="submodal-header">
+            <h4>AI Speech (Text-to-Speech)</h4>
+            <button type="button" class="modal-close" id="closeAiSpeechBtn">&times;</button>
+          </div>
+          <div class="submodal-body">
+            <textarea id="aiSpeechTextInput" class="tool-modal-textarea" rows="4" placeholder="Type what you want the board to say..."></textarea>
+            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+              <select id="aiSpeechVoiceSelect" class="tool-modal-input" style="flex:1; min-width:160px;"></select>
+              <label style="font-size:12px; display:flex; align-items:center; gap:6px;">
+                Speed <input type="range" id="aiSpeechRateInput" min="0.75" max="1.5" step="0.05" value="1" />
+                <span id="aiSpeechRateVal">1.0x</span>
+              </label>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
+              <button type="button" id="aiSpeechPreviewBtn" class="ai-art-btn-secondary">Preview</button>
+              <button type="button" id="aiSpeechAttachBtn" class="btn-submodal-search">Attach Speech</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      const closeFn = () => {
+        window.speechSynthesis.cancel();
+        modal.hidden = true;
+      };
+      modal.querySelector('#closeAiSpeechBtn')?.addEventListener('click', closeFn);
+      modal.addEventListener('click', (e) => { if (e.target === modal) closeFn(); });
+
+      const rateInput = modal.querySelector('#aiSpeechRateInput');
+      const rateVal = modal.querySelector('#aiSpeechRateVal');
+      rateInput?.addEventListener('input', () => {
+        if (rateVal) rateVal.textContent = `${Number(rateInput.value).toFixed(2).replace(/\.00$/, '.0')}x`;
+      });
+
+      modal.querySelector('#aiSpeechPreviewBtn')?.addEventListener('click', () => {
+        const text = modal.querySelector('#aiSpeechTextInput')?.value?.trim();
+        if (!text) {
+          this.showToast('Enter text to preview');
+          return;
+        }
+        const voiceName = modal.querySelector('#aiSpeechVoiceSelect')?.value || '';
+        const rate = Number(rateInput?.value) || 1;
+        this.speakTextWithVoice(text, voiceName, rate);
+      });
+
+      modal.querySelector('#aiSpeechAttachBtn')?.addEventListener('click', () => {
+        const text = modal.querySelector('#aiSpeechTextInput')?.value?.trim();
+        if (!text) {
+          this.showToast('Please enter text for AI speech');
+          return;
+        }
+        const voiceName = modal.querySelector('#aiSpeechVoiceSelect')?.value || '';
+        const rate = Number(rateInput?.value) || 1;
+        window.speechSynthesis.cancel();
+        this.composerState.attachment = {
+          type: 'ai-speech',
+          provider: 'AI Speech',
+          title: text.slice(0, 40) + (text.length > 40 ? '…' : ''),
+          text,
+          voiceName,
+          rate
+        };
+        this.updateAttachmentPreviewUI();
+        this.updatePublishButtonState();
+        modal.hidden = true;
+        this.showToast('AI Speech attached!');
+      });
+    }
+
+    const populateVoices = () => {
+      const sel = modal.querySelector('#aiSpeechVoiceSelect');
+      if (!sel) return;
+      const voices = window.speechSynthesis.getVoices() || [];
+      sel.innerHTML = '';
+      if (voices.length === 0) {
+        sel.innerHTML = '<option value="">Default system voice</option>';
+        return;
+      }
+      voices.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.name;
+        opt.textContent = `${v.name} (${v.lang})`;
+        sel.appendChild(opt);
+      });
+    };
+
+    populateVoices();
+    if (window.speechSynthesis.onvoiceschanged !== undefined) {
+      window.speechSynthesis.onvoiceschanged = populateVoices;
+    }
+
+    modal.hidden = false;
+    setTimeout(() => modal.querySelector('#aiSpeechTextInput')?.focus(), 40);
+  }
+
+  speakTextWithVoice(text, voiceName = '', rate = 1, onEnd = null) {
+    if (typeof window.speechSynthesis === 'undefined' || !text) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.rate = Math.min(2, Math.max(0.5, Number(rate) || 1));
+    if (voiceName) {
+      const match = (window.speechSynthesis.getVoices() || []).find(v => v.name === voiceName);
+      if (match) utter.voice = match;
+    }
+    if (onEnd) {
+      utter.onend = onEnd;
+      utter.onerror = onEnd;
+    }
+    window.speechSynthesis.speak(utter);
+  }
+
+  toggleSpeechPlayback(att, btnEl) {
+    if (typeof window.speechSynthesis === 'undefined') {
+      this.showToast('Text-to-speech is not supported in this browser');
+      return;
+    }
+    const isPlaying = btnEl.classList.contains('is-playing');
+    document.querySelectorAll('.card-speech-play-btn.is-playing').forEach(b => {
+      b.classList.remove('is-playing');
+      const icon = b.querySelector('.card-speech-play-icon');
+      const lbl = b.querySelector('.card-speech-btn-label');
+      if (icon) icon.textContent = '▶';
+      if (lbl) lbl.textContent = 'Play speech';
+    });
+    if (isPlaying) {
+      window.speechSynthesis.cancel();
+      return;
+    }
+    btnEl.classList.add('is-playing');
+    const iconEl = btnEl.querySelector('.card-speech-play-icon');
+    const lblEl = btnEl.querySelector('.card-speech-btn-label');
+    if (iconEl) iconEl.textContent = '■';
+    if (lblEl) lblEl.textContent = 'Stop';
+
+    this.speakTextWithVoice(att.text, att.voiceName, att.rate, () => {
+      btnEl.classList.remove('is-playing');
+      if (iconEl) iconEl.textContent = '▶';
+      if (lblEl) lblEl.textContent = 'Play speech';
+    });
   }
 
   /* ========================================================================

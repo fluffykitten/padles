@@ -2,6 +2,20 @@
 
 All notable changes to **Padles** are documented in this file.
 
+## [2.0.3] - 2026-12-06
+
+### Added
+- **Composer & All Tools Hub Upgrades**:
+  - **Padles Board Linker**: Replaced the hardcoded board mock with a live searchable board picker modal (`#padlesBoardPickerModal`) linking directly to any board via `.card-padles-board-link`.
+  - **Photo Album**: Multi-image upload (up to 10 images, `10 MB` cap each) to Cloudflare R2 with an interactive `.card-album-carousel` in cards and detail view.
+  - **Unified 4-Tab Search Modal**: Switched from the CORS-blocked `disco.padlet.com` API to a 4-tab switcher covering **Images** & **GIFs** (Wikimedia Commons API), **YouTube** (`youtube.com/oembed` + responsive 16:9 `iframe` embeds), and **Web** (Wikipedia OpenSearch API + direct URL paste).
+  - **Spotify**: Added a Spotify URL modal validating `open.spotify.com` links (`oembed` title + inline playable `iframe` embed).
+  - **AI Speech**: Added a browser `window.speechSynthesis` modal with voice picker, speed slider, preview, and inline card speech player.
+  - **AI Image**: Wired `#aiArtModal` to generate 4 seeded Pollinations variations selectable inside `#aiArtVariantsGrid`.
+
+### Changed
+- Replaced browser `confirm()` and `alert()` dialogs on section deletion with an in-app confirmation modal (`#padlesConfirmModal`) and toast notifications.
+
 ## [2.0.2] - 2026-12-06
 
 ### Added
