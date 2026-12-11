@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Padles — Visual Collaboration for Creative Work &amp; Education</title>
-  <meta name="app-version" content="2.0.3">
+  <meta name="app-version" content="2.0.4">
   <meta name="description" content="Padles Section & Shelf board, featuring columns, rich media attachments, and interactive reactions.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -118,19 +118,30 @@
     <button id="closeSearchBtn">&times;</button>
   </div>
 
+  <!-- Board-Level Microsite Blocks Zone (Columns / Timeline / Table / Freeform / Map) -->
+  <div id="boardBlocksBannerZone" class="board-blocks-banner-zone" hidden></div>
+
   <!-- Horizontal Scrollable Sections Canvas -->
   <main class="board-container" id="boardContainer" style="display: none;">
     <div class="sections-track" id="sectionsTrack">
       <!-- Dynamic Sections rendered here -->
     </div>
 
-    <!-- Add Section Button at the end of the track -->
+    <!-- Add Section & Component Buttons at the end of the track -->
     <div class="add-section-wrapper">
       <button id="addSectionBtn" class="add-section-btn">
         <svg width="16" height="16" viewBox="0 0 32 32" fill="currentColor">
           <path d="M15.984 3.319A1 1 0 0 0 15 4.333V15H4.333a1 1 0 0 0-.936.614A1 1 0 0 0 4.333 17H15v10.667a1 1 0 0 0 .614.937q.185.077.386.077a.8.8 0 0 0 .386-.077 1 1 0 0 0 .542-.55c.049-.123.074-.255.072-.387V17h10.667a1 1 0 0 0 .716-.288 1.004 1.004 0 0 0 0-1.424 1 1 0 0 0-.716-.288H17V4.333a1 1 0 0 0-.293-.722 1 1 0 0 0-.722-.292z"/>
         </svg>
         <span>Add section</span>
+      </button>
+      <button id="addComponentBtn" type="button" class="add-section-btn add-component-btn" title="Add Divider, Text, Countdown, FAQ, Link Buttons, or Callout">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="18" height="7" rx="1.5"></rect>
+        </svg>
+        <span>Add component</span>
       </button>
     </div>
   </main>
@@ -598,6 +609,14 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       <span>+ Add post</span>
     </button>
+    <button type="button" class="menu-action-item" data-action="add-component">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/></svg>
+      <span>Add component</span>
+    </button>
+    <button type="button" class="menu-action-item" data-action="add-board-block-below">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><polyline points="8 16 12 20 16 16"/></svg>
+      <span>Add board block below</span>
+    </button>
     <button type="button" class="menu-action-item" data-action="start-slideshow">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
       <span>Start slideshow from this section</span>
@@ -616,6 +635,26 @@
       <span>Move section right</span>
     </button>
     <div class="menu-divider"></div>
+    <div class="section-menu-color-row" role="group" aria-label="Section bar color">
+      <button type="button" class="section-menu-color-dot" data-section-color="default" title="Teal" aria-label="Teal" style="background: #014e62;"></button>
+      <button type="button" class="section-menu-color-dot" data-section-color="pastel-blush" title="Blush Pastel" aria-label="Blush Pastel" style="background: #fecdd3;"></button>
+      <button type="button" class="section-menu-color-dot" data-section-color="pastel-butter" title="Butter Pastel" aria-label="Butter Pastel" style="background: #fde68a;"></button>
+      <button type="button" class="section-menu-color-dot" data-section-color="pastel-mint" title="Mint Pastel" aria-label="Mint Pastel" style="background: #a7f3d0;"></button>
+      <button type="button" class="section-menu-color-dot" data-section-color="pastel-lavender" title="Lavender Pastel" aria-label="Lavender Pastel" style="background: #ddd6fe;"></button>
+      <button type="button" class="section-menu-color-dot" data-section-color="mat-coral" title="Material Coral" aria-label="Material Coral" style="background: #e57373;"></button>
+      <button type="button" class="section-menu-color-dot" data-section-color="mat-teal" title="Material Teal" aria-label="Material Teal" style="background: #26a69a;"></button>
+      <button type="button" class="section-menu-color-dot" data-section-color="mat-sky" title="Material Sky" aria-label="Material Sky" style="background: #42a5f5;"></button>
+      <button type="button" class="section-menu-color-dot" data-section-color="mat-indigo" title="Material Indigo" aria-label="Material Indigo" style="background: #5c6bc0;"></button>
+      <button type="button" class="section-menu-color-dot" data-section-color="glass" title="Glass" aria-label="Glass" style="background: rgba(17, 17, 17, 0.55);"></button>
+    </div>
+    <button type="button" class="menu-action-item" data-action="customize-section">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>Customize section...</span>
+    </button>
+    <button type="button" class="menu-action-item" data-action="toggle-collapse-section">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+      <span>Collapse section</span>
+    </button>
     <button type="button" class="menu-action-item" data-action="rename-section">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
       <span>Rename section</span>
@@ -644,6 +683,10 @@
     <button type="button" class="menu-action-item" data-action="board-add-post">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
       <span>Add post</span>
+    </button>
+    <button type="button" class="menu-action-item" data-action="board-add-component">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/></svg>
+      <span>Add component</span>
     </button>
     <button type="button" class="menu-action-item" data-action="board-add-section">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
@@ -1796,6 +1839,27 @@
                 <div class="segmented-control" role="group" aria-label="Post size">
                   <button type="button" class="segmented-btn active" id="postSizeStandardBtn" data-testid="postSizeButton-standard" data-size="standard">Standard</button>
                   <button type="button" class="segmented-btn" id="postSizeWideBtn" data-testid="postSizeButton-wide" data-size="wide">Wide</button>
+                </div>
+              </div>
+
+              <div class="settings-card-divider"></div>
+
+              <div class="settings-row-inline">
+                <div class="row-primary-label">Section bar style</div>
+                <div class="segmented-control" role="group" aria-label="Section bar style">
+                  <button type="button" class="segmented-btn active" id="sectionBarStyleTabBtn" data-sec-style="tab">Folder Tab</button>
+                  <button type="button" class="segmented-btn" id="sectionBarStylePillBtn" data-sec-style="pill">Pill</button>
+                  <button type="button" class="segmented-btn" id="sectionBarStyleUnderlineBtn" data-sec-style="underline">Underline</button>
+                </div>
+              </div>
+
+              <div class="settings-card-divider"></div>
+
+              <div class="settings-row-inline">
+                <div class="row-primary-label">Show section post count</div>
+                <div class="segmented-control" role="group" aria-label="Show section post count">
+                  <button type="button" class="segmented-btn active" id="sectionCountOnBtn" data-sec-count="on">On</button>
+                  <button type="button" class="segmented-btn" id="sectionCountOffBtn" data-sec-count="off">Off</button>
                 </div>
               </div>
             </div>
@@ -3634,6 +3698,53 @@
           <div class="notification-time">1 hour ago</div>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- Unified Microsite Component Modal (Divider, Text, Countdown, FAQ, Link Buttons, Callout) -->
+  <div id="microComponentModal" class="submodal-backdrop" hidden>
+    <div class="submodal-dialog micro-component-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="microComponentModalTitle">
+      <div class="submodal-header">
+        <div class="micro-modal-header-left">
+          <button type="button" id="microModalBackBtn" class="micro-modal-back-btn" hidden aria-label="Back to components" title="Choose another component">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <h4 id="microComponentModalTitle">Add Component</h4>
+        </div>
+        <button type="button" id="microComponentCloseBtn" class="modal-close" aria-label="Close">&times;</button>
+      </div>
+
+      <!-- Step 1: Component Type Picker -->
+      <div id="microComponentPickerView" class="micro-component-picker-view">
+        <p class="micro-modal-subtitle">Choose an s.id-style microsite block for your board or section:</p>
+        <div id="microComponentTypeGrid" class="micro-component-type-grid"></div>
+      </div>
+
+      <!-- Step 2: Configurator + Live Preview -->
+      <form id="microComponentConfigView" class="micro-component-config-view" hidden>
+        <div class="micro-config-scope-bar">
+          <div class="micro-config-scope-field">
+            <label for="microPlacementSelect">Placement</label>
+            <select id="microPlacementSelect" class="tool-modal-input"></select>
+          </div>
+          <label id="microFullWidthToggleWrap" class="micro-checkbox-label">
+            <input type="checkbox" id="microFullWidthCheckbox" checked />
+            <span>Full width in Wall / Grid</span>
+          </label>
+        </div>
+
+        <div id="microComponentFieldsContainer" class="micro-component-fields-container"></div>
+
+        <div class="micro-live-preview-box">
+          <div class="micro-live-preview-label">Live Preview</div>
+          <div id="microComponentLivePreview" class="micro-component-live-preview"></div>
+        </div>
+
+        <div class="micro-modal-footer">
+          <button type="button" id="microComponentCancelBtn" class="padles-confirm-cancel-btn">Cancel</button>
+          <button type="submit" id="microComponentSaveBtn" class="padles-confirm-ok-btn">Insert Component</button>
+        </div>
+      </form>
     </div>
   </div>
 

@@ -2,6 +2,22 @@
 
 All notable changes to **Padles** are documented in this file.
 
+## [2.0.4] - 2026-12-11
+
+### Added
+- **s.id-Inspired Microsite Components** (`src/core/micro-components.js`, `#microComponentModal`):
+  - Added 6 configurable component types: **Divider** (solid/dashed/dotted/spacer + optional pill label), **Text / Heading** (aligned standalone or frosted text), **Countdown Timer** (live 1-second ticking Days/Hours/Minutes/Seconds), **FAQ / Accordion**, **Quick Link Buttons**, and **Callout Banner** (Info, Tip, Important, Deadline).
+  - Supported both **in-section blocks** (stored as special posts in `posts.attachment`, drag-reorderable, optional full-width span in Wall/Grid) and **board-level blocks** (placed above or between sections via `boards.settings.boardBlocks`, with owner hover controls).
+  - Added entry points via `#addComponentBtn`, **All Tools Hub** (`Components` group), section `⋯` menu (`Add component`, `Add board block below`), and board canvas right-click menu.
+- **Section Bar Customization**:
+  - Added per-section 10-color Pastel + Material palette swatches with auto-contrast text (`--sec-bar-text`), emoji/icon prefix, subtitle/description (`Customize section...`), and `sessionStorage`-persisted collapsible sections (`Collapse section` / slim collapsed rail in Columns).
+  - Added board-wide section bar styles (**Folder Tab**, **Pill**, **Underline**) and post-count badge toggle in Settings.
+
+### Changed & Fixed
+- Made section menu labels layout-aware in vertical layouts (`New section above` / `New section below` / `Move section down`).
+- Enabled drag-and-drop card reordering across Wall, Grid, Stream, and Rows layouts.
+- Fixed `.layout-section-menu-btn` 3-dot positioning, `.layout-section-add-btn` width in Wall/Grid/Stream/Rows, `.section-header-box` vertical alignment when a subtitle is present (`height: auto; min-height: 90px`), and collapsed rail top spacing.
+
 ## [2.0.3] - 2026-12-06
 
 ### Added

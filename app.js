@@ -8,6 +8,15 @@ import { escapeHtml, sanitizeUrl } from './src/core/sanitize.js';
 import { PALETTES, TOOL_GROUPS, ALL_TOOLS } from './src/core/tools-config.js';
 import { formatTimeAgo } from './src/core/time.js';
 import { classifyMedia, formatFileSize, triggerDownload } from './src/core/media-utils.js';
+import {
+  MICRO_COMPONENT_META,
+  CALLOUT_VARIANTS,
+  getDefaultMicroComponentData,
+  normalizeMicroComponentData,
+  getMicroComponentSummaryTitle,
+  computeCountdownParts,
+  renderMicroComponentInnerHtml
+} from './src/core/micro-components.js';
 
 export class PadlesShelfApp {
   constructor() {
@@ -403,6 +412,7 @@ export class PadlesShelfApp {
     this.initCardDetailModal();
     this.initScheduleModal();
     this.initAllToolsModal();
+    this.initMicroComponents();
     this.initAvRecorderModal();
     this.initDrawModal();
     this.initPollModal();
@@ -594,68 +604,123 @@ export class PadlesShelfApp {
     }
 
     this.sectionsTrack.innerHTML = '';
+    const bannerZone = document.getElementById('boardBlocksBannerZone');
+    if (bannerZone) {
+      bannerZone.innerHTML = '';
+      bannerZone.hidden = true;
+    }
     const activeFormat = this.state.settings?.layoutFormat || document.body.dataset.layoutFormat || 'columns';
     document.body.dataset.layoutFormat = activeFormat;
 
     if (activeFormat === 'wall') {
       this.renderWallLayout();
+      this.refreshCountdownDisplays();
       this.syncBoardPermissionUI();
       return;
     }
     if (activeFormat === 'grid') {
       this.renderGridLayout();
+      this.refreshCountdownDisplays();
       this.syncBoardPermissionUI();
       return;
     }
     if (activeFormat === 'stream') {
       this.renderStreamLayout();
+      this.refreshCountdownDisplays();
       this.syncBoardPermissionUI();
       return;
     }
     if (activeFormat === 'rows') {
       this.renderRowsLayout();
+      this.refreshCountdownDisplays();
       this.syncBoardPermissionUI();
       return;
     }
     if (activeFormat === 'timeline') {
+      this.renderBoardBlocksBannerZone();
       this.renderTimelineLayout();
+      this.refreshCountdownDisplays();
       this.syncBoardPermissionUI();
       return;
     }
     if (activeFormat === 'table') {
+      this.renderBoardBlocksBannerZone();
       this.renderTableLayout();
+      this.refreshCountdownDisplays();
       this.syncBoardPermissionUI();
       return;
     }
     if (activeFormat === 'free') {
+      this.renderBoardBlocksBannerZone();
       this.renderFreeformLayout();
+      this.refreshCountdownDisplays();
       this.syncBoardPermissionUI();
       return;
     }
     if (activeFormat === 'map') {
+      this.renderBoardBlocksBannerZone();
       this.renderMapLayout();
+      this.refreshCountdownDisplays();
       this.syncBoardPermissionUI();
       return;
     }
 
-    this.state.sections.forEach(section => {
-      const sectionCol = document.createElement('div');
-      sectionCol.className = 'section-column';
-      sectionCol.id = section.id;
+    this.renderBoardBlocksBannerZone();
 
-      // Section Header (Padlet Folder Tab)
+    this.state.sections.forEach(section => {
+      const secStyle = this.getSectionStyle(section.id);
+      const count = (section.cards || []).length;
+      const sectionCol = document.createElement('div');
+      sectionCol.className = `section-column${secStyle.collapsed ? ' is-collapsed' : ''}`;
+      sectionCol.id = section.id;
+      sectionCol.style.setProperty('--sec-bar-bg', secStyle.bg);
+      sectionCol.style.setProperty('--sec-bar-accent', secStyle.accent);
+      sectionCol.style.setProperty('--sec-bar-text', secStyle.text);
+
+      if (secStyle.collapsed) {
+        const rail = document.createElement('div');
+        rail.className = 'section-collapsed-rail';
+        rail.title = `Expand ${section.title}`;
+        rail.innerHTML = `
+          <button type="button" class="section-expand-rail-btn" aria-label="Expand ${this.escapeHtml(section.title)}">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+          ${secStyle.icon ? `<span class="section-collapsed-icon">${this.escapeHtml(secStyle.icon)}</span>` : ''}
+          <span class="section-collapsed-title">${this.escapeHtml(section.title)}</span>
+          <span class="section-post-count-pill section-collapsed-count">${count}</span>
+        `;
+        rail.addEventListener('click', () => {
+          this.toggleSectionCollapsed(section.id);
+        });
+        rail.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.openSectionContextMenu(section.id, rail, e);
+        });
+        sectionCol.appendChild(rail);
+        this.sectionsTrack.appendChild(sectionCol);
+        return;
+      }
+
+      // Section Header (Padlet Folder Tab / Pill / Underline)
       const headerBox = document.createElement('div');
       headerBox.className = 'section-header-box';
       headerBox.innerHTML = `
         <div class="section-title-capsule">
           <div class="section-title-body">
+            ${secStyle.icon ? `<span class="section-icon-prefix">${this.escapeHtml(secStyle.icon)}</span>` : ''}
             <h2 class="section-title-text" title="${this.escapeHtml(section.title)}">${this.escapeHtml(section.title)}</h2>
+            <span class="section-post-count-pill">${count}</span>
+            <button type="button" class="section-collapse-btn" title="Collapse section" aria-label="Collapse ${this.escapeHtml(section.title)}">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
           </div>
           <div class="section-title-skew"></div>
           <button class="section-menu-btn" title="Section actions" aria-label="Section actions" data-section-id="${section.id}">
             <svg viewBox="0 0 32 32" height="16" width="16" fill="currentColor"><path d="M16 10a3.143 3.143 0 1 1 0-6.286A3.143 3.143 0 0 1 16 10m0 9.143a3.143 3.143 0 1 1 0-6.286 3.143 3.143 0 0 1 0 6.286m-3.143 6a3.143 3.143 0 1 0 6.286 0 3.143 3.143 0 0 0-6.286 0"/></svg>
           </button>
         </div>
+        ${secStyle.description ? `<p class="section-description-text">${this.escapeHtml(secStyle.description)}</p>` : ''}
         <button class="section-add-btn" title="Add post to ${this.escapeHtml(section.title)}" aria-label="Add post to ${this.escapeHtml(section.title)}">
           <svg viewBox="0 0 32 32" height="16" width="16" fill="currentColor"><path d="M15.984 3.319A1 1 0 0 0 15 4.333V15H4.333a1 1 0 0 0-.936.614A1 1 0 0 0 4.333 17H15v10.667a1 1 0 0 0 .614.937q.185.077.386.077a.8.8 0 0 0 .386-.077 1 1 0 0 0 .542-.55c.049-.123.074-.255.072-.387V17h10.667a1 1 0 0 0 .716-.288 1.004 1.004 0 0 0 0-1.424 1 1 0 0 0-.716-.288H17V4.333a1 1 0 0 0-.293-.722 1 1 0 0 0-.722-.292z"/></svg>
         </button>
@@ -670,6 +735,11 @@ export class PadlesShelfApp {
           }
         });
       }
+
+      headerBox.querySelector('.section-collapse-btn')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.toggleSectionCollapsed(section.id);
+      });
 
       const menuBtn = headerBox.querySelector('.section-menu-btn');
       menuBtn.addEventListener('click', (e) => {
@@ -705,6 +775,7 @@ export class PadlesShelfApp {
       });
       this.sectionsTrack.appendChild(sectionCol);
     });
+    this.refreshCountdownDisplays();
     this.syncBoardPermissionUI();
   }
 
@@ -730,28 +801,132 @@ export class PadlesShelfApp {
     });
   }
 
+  getSectionColorPalette() {
+    return {
+      default: { label: 'Teal', bg: '#014e62', accent: '#38bdf8', text: '#ffffff' },
+      'pastel-blush': { label: 'Blush Pastel', bg: '#fecdd3', accent: '#f43f5e', text: '#111111' },
+      'pastel-butter': { label: 'Butter Pastel', bg: '#fde68a', accent: '#d97706', text: '#111111' },
+      'pastel-mint': { label: 'Mint Pastel', bg: '#a7f3d0', accent: '#059669', text: '#111111' },
+      'pastel-lavender': { label: 'Lavender Pastel', bg: '#ddd6fe', accent: '#7c3aed', text: '#111111' },
+      'mat-coral': { label: 'Material Coral', bg: '#e57373', accent: '#ffcdd2', text: '#ffffff' },
+      'mat-teal': { label: 'Material Teal', bg: '#26a69a', accent: '#b2dfdb', text: '#ffffff' },
+      'mat-sky': { label: 'Material Sky', bg: '#42a5f5', accent: '#bbdefb', text: '#ffffff' },
+      'mat-indigo': { label: 'Material Indigo', bg: '#5c6bc0', accent: '#c5cae9', text: '#ffffff' },
+      glass: { label: 'Glass', bg: 'rgba(17, 17, 17, 0.45)', accent: '#ffffff', text: '#ffffff' }
+    };
+  }
+
+  getCollapsedSectionsKey(boardId = this.currentBoardId) {
+    return `padles_collapsed_sections_${boardId || 'default'}`;
+  }
+
+  getSessionCollapsedSections() {
+    try {
+      const raw = sessionStorage.getItem(this.getCollapsedSectionsKey());
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  setSessionSectionCollapsed(sectionId, isCollapsed) {
+    try {
+      const map = this.getSessionCollapsedSections();
+      if (isCollapsed) {
+        map[sectionId] = true;
+      } else {
+        delete map[sectionId];
+      }
+      sessionStorage.setItem(this.getCollapsedSectionsKey(), JSON.stringify(map));
+    } catch { /* ignore storage quota */ }
+  }
+
+  getSectionStyle(sectionId) {
+    const palette = this.getSectionColorPalette();
+    const legacyAliases = {
+      coral: 'mat-coral',
+      amber: 'pastel-butter',
+      emerald: 'mat-teal',
+      ocean: 'mat-sky',
+      purple: 'pastel-lavender',
+      slate: 'mat-indigo'
+    };
+    const raw = this.state?.settings?.sectionStyles?.[sectionId] || {};
+    const mappedColor = legacyAliases[raw.color] || raw.color;
+    const colorKey = palette[mappedColor] ? mappedColor : 'default';
+    const colors = palette[colorKey];
+    const collapsedMap = this.getSessionCollapsedSections();
+    return {
+      color: colorKey,
+      bg: colors.bg,
+      accent: colors.accent,
+      text: colors.text || '#ffffff',
+      icon: typeof raw.icon === 'string' ? raw.icon : '',
+      description: typeof raw.description === 'string' ? raw.description : '',
+      collapsed: Boolean(collapsedMap[sectionId])
+    };
+  }
+
+  updateSectionStyle(sectionId, patch, { syncCloud = true } = {}) {
+    if (!this.state.settings) this.state.settings = {};
+    if (!this.state.settings.sectionStyles || typeof this.state.settings.sectionStyles !== 'object') {
+      this.state.settings.sectionStyles = {};
+    }
+    const prev = this.state.settings.sectionStyles[sectionId] || {};
+    this.state.settings.sectionStyles[sectionId] = { ...prev, ...patch };
+    this.saveState();
+    this.renderBoard();
+    if (syncCloud && this.isBoardOwner()) {
+      this.syncSettingsToCloud();
+    }
+  }
+
+  toggleSectionCollapsed(sectionId) {
+    const cur = this.getSectionStyle(sectionId).collapsed;
+    this.setSessionSectionCollapsed(sectionId, !cur);
+    this.renderBoard();
+  }
+
   createLayoutSectionHeader(section) {
+    const secStyle = this.getSectionStyle(section.id);
     const header = document.createElement('div');
-    header.className = 'layout-section-divider';
+    header.className = `layout-section-divider${secStyle.collapsed ? ' is-collapsed' : ''}`;
     header.id = section.id;
+    header.style.setProperty('--sec-bar-bg', secStyle.bg);
+    header.style.setProperty('--sec-bar-accent', secStyle.accent);
+    header.style.setProperty('--sec-bar-text', secStyle.text);
     const count = (section.cards || []).length;
 
     header.innerHTML = `
-      <div class="layout-section-divider-left">
-        <h2 class="section-title-text layout-section-title" title="${this.escapeHtml(section.title)}">${this.escapeHtml(section.title)}</h2>
-        <span class="layout-section-count">${count}</span>
+      <div class="layout-section-divider-main">
+        <div class="layout-section-divider-left">
+          <button type="button" class="layout-section-collapse-btn" title="${secStyle.collapsed ? 'Expand' : 'Collapse'} section" aria-label="${secStyle.collapsed ? 'Expand' : 'Collapse'} ${this.escapeHtml(section.title)}">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2">
+              ${secStyle.collapsed ? '<polyline points="9 18 15 12 9 6"/>' : '<polyline points="6 9 12 15 18 9"/>'}
+            </svg>
+          </button>
+          ${secStyle.icon ? `<span class="section-icon-prefix">${this.escapeHtml(secStyle.icon)}</span>` : ''}
+          <h2 class="section-title-text layout-section-title" title="${this.escapeHtml(section.title)}">${this.escapeHtml(section.title)}</h2>
+          <span class="layout-section-count">${count}</span>
+        </div>
+        <div class="layout-section-divider-actions">
+          <button type="button" class="section-add-btn layout-section-add-btn" title="Add post to ${this.escapeHtml(section.title)}" aria-label="Add post to ${this.escapeHtml(section.title)}">
+            <svg viewBox="0 0 32 32" height="14" width="14" fill="currentColor" aria-hidden="true"><path d="M15.984 3.319A1 1 0 0 0 15 4.333V15H4.333a1 1 0 0 0-.936.614A1 1 0 0 0 4.333 17H15v10.667a1 1 0 0 0 .614.937q.185.077.386.077a.8.8 0 0 0 .386-.077 1 1 0 0 0 .542-.55c.049-.123.074-.255.072-.387V17h10.667a1 1 0 0 0 .716-.288 1.004 1.004 0 0 0 0-1.424 1 1 0 0 0-.716-.288H17V4.333a1 1 0 0 0-.293-.722 1 1 0 0 0-.722-.292z"/></svg>
+            <span>Add post</span>
+          </button>
+          <button type="button" class="section-menu-btn layout-section-menu-btn" title="Section actions" aria-label="Section actions" data-section-id="${section.id}">
+            <svg viewBox="0 0 32 32" height="16" width="16" fill="currentColor" aria-hidden="true"><path d="M16 10a3.143 3.143 0 1 1 0-6.286A3.143 3.143 0 0 1 16 10m0 9.143a3.143 3.143 0 1 1 0-6.286 3.143 3.143 0 0 1 0 6.286m-3.143 6a3.143 3.143 0 1 0 6.286 0 3.143 3.143 0 0 0-6.286 0"/></svg>
+          </button>
+        </div>
       </div>
-      <div class="layout-section-divider-actions">
-        <button type="button" class="section-add-btn layout-section-add-btn" title="Add post to ${this.escapeHtml(section.title)}" aria-label="Add post to ${this.escapeHtml(section.title)}">
-          <svg viewBox="0 0 32 32" height="14" width="14" fill="currentColor" aria-hidden="true"><path d="M15.984 3.319A1 1 0 0 0 15 4.333V15H4.333a1 1 0 0 0-.936.614A1 1 0 0 0 4.333 17H15v10.667a1 1 0 0 0 .614.937q.185.077.386.077a.8.8 0 0 0 .386-.077 1 1 0 0 0 .542-.55c.049-.123.074-.255.072-.387V17h10.667a1 1 0 0 0 .716-.288 1.004 1.004 0 0 0 0-1.424 1 1 0 0 0-.716-.288H17V4.333a1 1 0 0 0-.293-.722 1 1 0 0 0-.722-.292z"/></svg>
-          <span>Add post</span>
-        </button>
-        <button type="button" class="section-menu-btn layout-section-menu-btn" title="Section actions" aria-label="Section actions" data-section-id="${section.id}">
-          <svg viewBox="0 0 32 32" height="16" width="16" fill="currentColor" aria-hidden="true"><path d="M16 10a3.143 3.143 0 1 1 0-6.286A3.143 3.143 0 0 1 16 10m0 9.143a3.143 3.143 0 1 1 0-6.286 3.143 3.143 0 0 1 0 6.286m-3.143 6a3.143 3.143 0 1 0 6.286 0 3.143 3.143 0 0 0-6.286 0"/></svg>
-        </button>
-      </div>
+      ${secStyle.description && !secStyle.collapsed ? `<p class="section-description-text layout-section-desc">${this.escapeHtml(secStyle.description)}</p>` : ''}
     `;
 
+    header.querySelector('.layout-section-collapse-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.toggleSectionCollapsed(section.id);
+    });
     header.querySelector('.section-title-text')?.addEventListener('dblclick', (e) => {
       e.stopPropagation();
       if (this.isBoardOwner()) {
@@ -799,46 +974,82 @@ export class PadlesShelfApp {
       ? sections
       : [{ id: sections[0]?.id || 'default', title: sections[0]?.title || '', cards: sections.flatMap(s => (s.cards || []).map(c => ({ card: c, sectionId: s.id }))) }];
 
+    const renderedBlockIds = new Set();
+    this.appendBoardBlocksForSlot(this.sectionsTrack, null, renderedBlockIds);
+
     groups.forEach(group => {
       const sectionWrap = document.createElement('div');
       sectionWrap.className = 'layout-section-group';
 
       if (showHeaders) {
         sectionWrap.appendChild(this.createLayoutSectionHeader(group));
-      }
-
-      const masonryWrap = document.createElement('div');
-      masonryWrap.className = 'wall-masonry-columns';
-
-      const cols = [];
-      const colWeights = [];
-      for (let i = 0; i < colCount; i++) {
-        const col = document.createElement('div');
-        col.className = 'wall-masonry-col';
-        masonryWrap.appendChild(col);
-        cols.push(col);
-        colWeights.push(0);
+        if (this.getSectionStyle(group.id).collapsed) {
+          this.sectionsTrack.appendChild(sectionWrap);
+          this.appendBoardBlocksForSlot(this.sectionsTrack, group.id, renderedBlockIds);
+          return;
+        }
       }
 
       const items = showHeaders
         ? (group.cards || []).map(c => ({ card: c, sectionId: group.id }))
         : group.cards;
 
-      items.forEach(({ card, sectionId }) => {
-        let bestIdx = 0;
-        for (let i = 1; i < colCount; i++) {
-          if (colWeights[i] < colWeights[bestIdx]) {
-            bestIdx = i;
-          }
+      const createMasonryRun = () => {
+        const masonryWrap = document.createElement('div');
+        masonryWrap.className = 'wall-masonry-columns';
+        this.setupDropZone(masonryWrap, group.id);
+        const cols = [];
+        const colWeights = [];
+        for (let i = 0; i < colCount; i++) {
+          const col = document.createElement('div');
+          col.className = 'wall-masonry-col';
+          masonryWrap.appendChild(col);
+          cols.push(col);
+          colWeights.push(0);
         }
-        const cardEl = this.renderCardElement(card, sectionId);
-        cols[bestIdx].appendChild(cardEl);
-        colWeights[bestIdx] += this.estimateCardHeight(card) + 16;
-      });
+        return { masonryWrap, cols, colWeights };
+      };
 
-      sectionWrap.appendChild(masonryWrap);
+      let currentRun = null;
+      const flushRun = () => {
+        if (currentRun) {
+          sectionWrap.appendChild(currentRun.masonryWrap);
+          currentRun = null;
+        }
+      };
+
+      if (items.length === 0) {
+        currentRun = createMasonryRun();
+        flushRun();
+      } else {
+        items.forEach(({ card, sectionId }) => {
+          const isFullWidthMicro = card.attachment?.type === 'micro-component' && card.attachment?.fullWidth !== false;
+          if (isFullWidthMicro) {
+            flushRun();
+            sectionWrap.appendChild(this.renderCardElement(card, sectionId));
+            return;
+          }
+          if (!currentRun) {
+            currentRun = createMasonryRun();
+          }
+          let bestIdx = 0;
+          for (let i = 1; i < colCount; i++) {
+            if (currentRun.colWeights[i] < currentRun.colWeights[bestIdx]) {
+              bestIdx = i;
+            }
+          }
+          const cardEl = this.renderCardElement(card, sectionId);
+          currentRun.cols[bestIdx].appendChild(cardEl);
+          currentRun.colWeights[bestIdx] += this.estimateCardHeight(card) + 16;
+        });
+        flushRun();
+      }
+
       this.sectionsTrack.appendChild(sectionWrap);
+      this.appendBoardBlocksForSlot(this.sectionsTrack, group.id, renderedBlockIds);
     });
+
+    this.appendOrphanBoardBlocks(this.sectionsTrack, renderedBlockIds);
   }
 
   renderGridLayout() {
@@ -848,16 +1059,25 @@ export class PadlesShelfApp {
       ? sections
       : [{ id: sections[0]?.id || 'default', title: sections[0]?.title || '', cards: sections.flatMap(s => (s.cards || []).map(c => ({ card: c, sectionId: s.id }))) }];
 
+    const renderedBlockIds = new Set();
+    this.appendBoardBlocksForSlot(this.sectionsTrack, null, renderedBlockIds);
+
     groups.forEach(group => {
       const sectionWrap = document.createElement('div');
       sectionWrap.className = 'layout-section-group';
 
       if (showHeaders) {
         sectionWrap.appendChild(this.createLayoutSectionHeader(group));
+        if (this.getSectionStyle(group.id).collapsed) {
+          this.sectionsTrack.appendChild(sectionWrap);
+          this.appendBoardBlocksForSlot(this.sectionsTrack, group.id, renderedBlockIds);
+          return;
+        }
       }
 
       const matrix = document.createElement('div');
       matrix.className = 'grid-cards-matrix';
+      this.setupDropZone(matrix, group.id);
 
       const items = showHeaders
         ? (group.cards || []).map(c => ({ card: c, sectionId: group.id }))
@@ -869,7 +1089,10 @@ export class PadlesShelfApp {
 
       sectionWrap.appendChild(matrix);
       this.sectionsTrack.appendChild(sectionWrap);
+      this.appendBoardBlocksForSlot(this.sectionsTrack, group.id, renderedBlockIds);
     });
+
+    this.appendOrphanBoardBlocks(this.sectionsTrack, renderedBlockIds);
   }
 
   renderStreamLayout() {
@@ -877,6 +1100,9 @@ export class PadlesShelfApp {
     const showHeaders = sections.length > 1;
     const wrapper = document.createElement('div');
     wrapper.className = 'stream-feed-wrapper';
+
+    const renderedBlockIds = new Set();
+    this.appendBoardBlocksForSlot(wrapper, null, renderedBlockIds);
 
     const groups = showHeaders
       ? sections
@@ -888,10 +1114,16 @@ export class PadlesShelfApp {
 
       if (showHeaders) {
         sectionWrap.appendChild(this.createLayoutSectionHeader(group));
+        if (this.getSectionStyle(group.id).collapsed) {
+          wrapper.appendChild(sectionWrap);
+          this.appendBoardBlocksForSlot(wrapper, group.id, renderedBlockIds);
+          return;
+        }
       }
 
       const list = document.createElement('div');
       list.className = 'stream-cards-list';
+      this.setupDropZone(list, group.id);
 
       const items = showHeaders
         ? (group.cards || []).map(c => ({ card: c, sectionId: group.id }))
@@ -903,8 +1135,10 @@ export class PadlesShelfApp {
 
       sectionWrap.appendChild(list);
       wrapper.appendChild(sectionWrap);
+      this.appendBoardBlocksForSlot(wrapper, group.id, renderedBlockIds);
     });
 
+    this.appendOrphanBoardBlocks(wrapper, renderedBlockIds);
     this.sectionsTrack.appendChild(wrapper);
   }
 
@@ -912,7 +1146,11 @@ export class PadlesShelfApp {
     const lanesContainer = document.createElement('div');
     lanesContainer.className = 'rows-lanes-container';
 
+    const renderedBlockIds = new Set();
+    this.appendBoardBlocksForSlot(lanesContainer, null, renderedBlockIds);
+
     (this.state.sections || []).forEach(section => {
+      const secStyle = this.getSectionStyle(section.id);
       const lane = document.createElement('section');
       lane.className = 'rows-lane';
 
@@ -920,25 +1158,30 @@ export class PadlesShelfApp {
       header.classList.add('rows-lane-header');
       lane.appendChild(header);
 
-      const track = document.createElement('div');
-      track.className = 'rows-lane-track';
-      track.dataset.sectionId = section.id;
+      if (!secStyle.collapsed) {
+        const track = document.createElement('div');
+        track.className = 'rows-lane-track';
+        track.dataset.sectionId = section.id;
+        this.setupDropZone(track, section.id);
 
-      (section.cards || []).forEach(card => {
-        track.appendChild(this.renderCardElement(card, section.id));
-      });
+        (section.cards || []).forEach(card => {
+          track.appendChild(this.renderCardElement(card, section.id));
+        });
 
-      if ((section.cards || []).length === 0) {
-        const emptyHint = document.createElement('div');
-        emptyHint.className = 'rows-lane-empty';
-        emptyHint.textContent = 'No posts in this row yet';
-        track.appendChild(emptyHint);
+        if ((section.cards || []).length === 0) {
+          const emptyHint = document.createElement('div');
+          emptyHint.className = 'rows-lane-empty';
+          emptyHint.textContent = 'No posts in this row yet';
+          track.appendChild(emptyHint);
+        }
+
+        lane.appendChild(track);
       }
-
-      lane.appendChild(track);
       lanesContainer.appendChild(lane);
+      this.appendBoardBlocksForSlot(lanesContainer, section.id, renderedBlockIds);
     });
 
+    this.appendOrphanBoardBlocks(lanesContainer, renderedBlockIds);
     this.sectionsTrack.appendChild(lanesContainer);
   }
 
@@ -956,16 +1199,18 @@ export class PadlesShelfApp {
 
     let stepIndex = 0;
     sections.forEach(section => {
+      const secStyle = this.getSectionStyle(section.id);
       if (showMilestones) {
         const milestone = document.createElement('div');
         milestone.className = 'timeline-section-milestone';
         milestone.id = section.id;
         milestone.innerHTML = `
-          <div class="timeline-milestone-pill">
+          <div class="timeline-milestone-pill" style="background: ${secStyle.bg}; color: ${secStyle.text};">
+            ${secStyle.icon ? `<span class="section-icon-prefix">${this.escapeHtml(secStyle.icon)}</span>` : ''}
             <span class="section-title-text">${this.escapeHtml(section.title)}</span>
             <button type="button" class="section-add-btn timeline-milestone-add" title="Add post to ${this.escapeHtml(section.title)}" aria-label="Add post to ${this.escapeHtml(section.title)}">+</button>
           </div>
-          <div class="timeline-node-dot is-milestone"></div>
+          <div class="timeline-node-dot is-milestone" style="background: ${secStyle.accent};"></div>
         `;
         milestone.querySelector('.section-title-text')?.addEventListener('dblclick', (e) => {
           e.stopPropagation();
@@ -1637,11 +1882,21 @@ export class PadlesShelfApp {
     }
     if (this.boardContextMenu) {
       const addPostItem = this.boardContextMenu.querySelector('[data-action="board-add-post"]');
+      const addCompItem = this.boardContextMenu.querySelector('[data-action="board-add-component"]');
       const addSecItem = this.boardContextMenu.querySelector('[data-action="board-add-section"]');
       const openSetItem = this.boardContextMenu.querySelector('[data-action="board-open-settings"]');
       if (addPostItem) addPostItem.style.display = isLoggedIn ? 'flex' : 'none';
+      if (addCompItem) addCompItem.style.display = isOwner ? 'flex' : 'none';
       if (addSecItem) addSecItem.style.display = isOwner ? 'flex' : 'none';
       if (openSetItem) openSetItem.style.display = isOwner ? 'flex' : 'none';
+    }
+    const addCompBtn = document.getElementById('addComponentBtn');
+    if (addCompBtn) {
+      addCompBtn.style.display = isOwner ? '' : 'none';
+    }
+    if (!isBoardVisible) {
+      const bz = document.getElementById('boardBlocksBannerZone');
+      if (bz) bz.hidden = true;
     }
   }
 
@@ -1658,8 +1913,18 @@ export class PadlesShelfApp {
 
   renderCardElement(card, sectionId) {
     const el = document.createElement('article');
+    const att = card.attachment;
+    const isMicro = Boolean(att && att.type === 'micro-component');
     const colorClass = card.color === 'blue' ? 'color-blue' : (card.color === 'white' || card.color === 'default' ? 'color-default' : `color-${card.color || 'default'}`);
-    el.className = `padlet-card ${colorClass}`;
+    const extraClasses = [
+      'padlet-card',
+      colorClass,
+      isMicro ? 'is-micro-component' : '',
+      isMicro && att.fullWidth !== false ? 'is-fullwidth-block' : '',
+      isMicro && att.componentType === 'divider' ? 'is-micro-divider-card' : '',
+      isMicro && att.componentType === 'text-block' && att.data?.tone === 'auto' ? 'is-micro-frameless' : ''
+    ].filter(Boolean).join(' ');
+    el.className = extraClasses;
     el.id = card.id;
     el.dataset.color = card.color || 'default';
     el.draggable = this.canEditCard(card);
@@ -1667,7 +1932,7 @@ export class PadlesShelfApp {
     el.addEventListener('mouseleave', () => el.classList.remove('is-hovered'));
 
     // Apply custom palette if not default/blue
-    if (card.color && card.color !== 'blue' && card.color !== 'white' && card.color !== 'default') {
+    if (!isMicro && card.color && card.color !== 'blue' && card.color !== 'white' && card.color !== 'default') {
       const pal = this.getPalette(card.color);
       if (pal) {
         el.style.backgroundColor = pal.cardBg;
@@ -1704,9 +1969,14 @@ export class PadlesShelfApp {
     `;
 
     let attachmentHtml = '';
-    const att = card.attachment;
     if (att) {
-      if (att.type === 'poll') {
+      if (att.type === 'micro-component') {
+        attachmentHtml = `
+          <div class="card-micro-component-wrap">
+            ${renderMicroComponentInnerHtml(att.componentType, att.data, { compact: false })}
+          </div>
+        `;
+      } else if (att.type === 'poll') {
         const votedOptions = JSON.parse(localStorage.getItem(`padles_voted_${card.id}`) || '[]');
         const totalVotes = att.totalVotes || 0;
         let optionsHtml = '';
@@ -1836,15 +2106,15 @@ export class PadlesShelfApp {
       }
     }
 
-    let captionHtml = card.attachment && card.attachment.caption ? `<p class="card-caption">${this.escapeHtml(card.attachment.caption)}</p>` : '';
+    let captionHtml = !isMicro && card.attachment && card.attachment.caption ? `<p class="card-caption">${this.escapeHtml(card.attachment.caption)}</p>` : '';
 
     let subjectText = card.subject || card.title || '';
-    let subjectHtml = subjectText ? `<h3 class="card-title">${this.escapeHtml(subjectText)}</h3>` : '';
+    let subjectHtml = !isMicro && subjectText ? `<h3 class="card-title">${this.escapeHtml(subjectText)}</h3>` : '';
 
     let bodyHtml = '';
-    if (card.body) {
+    if (!isMicro && card.body) {
       bodyHtml = `<div class="card-text-content">${this.renderRichText(card.body)}</div>`;
-    } else if (card.content) {
+    } else if (!isMicro && card.content) {
       bodyHtml = `
         <div class="card-text-content">
           ${card.content.intro ? `<p>${this.escapeHtml(card.content.intro)}</p>` : ''}
@@ -1919,7 +2189,8 @@ export class PadlesShelfApp {
       </svg>
     `;
 
-    const bottomBarHtml = `
+    const hideBottomReactions = isMicro && (att?.componentType === 'divider' || (att?.componentType === 'text-block' && att?.data?.tone === 'auto'));
+    const bottomBarHtml = hideBottomReactions ? '' : `
       <div class="card-bottom-bar">
         <div class="card-reactions-group" data-testid="surfacePostReactionEmoji">
           ${reactionPillsHtml}
@@ -2065,8 +2336,52 @@ export class PadlesShelfApp {
 
     el.addEventListener('dragend', () => {
       el.classList.remove('is-dragging');
+      document.querySelectorAll('.padlet-card.is-drop-target').forEach(c => c.classList.remove('is-drop-target'));
       this.draggedCard = null;
       this.dragSourceSectionId = null;
+    });
+
+    el.addEventListener('dragover', (e) => {
+      if (!this.isUserLoggedIn() || !this.draggedCard || this.draggedCard.id === card.id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'move';
+      el.classList.add('is-drop-target');
+    });
+
+    el.addEventListener('dragleave', () => {
+      el.classList.remove('is-drop-target');
+    });
+
+    el.addEventListener('drop', (e) => {
+      if (!this.isUserLoggedIn() || !this.draggedCard || this.draggedCard.id === card.id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      el.classList.remove('is-drop-target');
+
+      const sourceSection = this.state.sections.find(s => s.id === this.dragSourceSectionId);
+      const targetSection = this.state.sections.find(s => s.id === sectionId);
+      if (!sourceSection || !targetSection) return;
+
+      const movedCard = this.draggedCard;
+      const srcIdx = sourceSection.cards.findIndex(c => c.id === movedCard.id);
+      const tgtIdxBefore = targetSection.cards.findIndex(c => c.id === card.id);
+      if (srcIdx === -1 || tgtIdxBefore === -1) return;
+
+      sourceSection.cards.splice(srcIdx, 1);
+      let insertIdx = targetSection.cards.findIndex(c => c.id === card.id);
+      if (sourceSection.id === targetSection.id && srcIdx < tgtIdxBefore) {
+        insertIdx += 1;
+      }
+      if (insertIdx < 0) insertIdx = targetSection.cards.length;
+      targetSection.cards.splice(insertIdx, 0, movedCard);
+
+      this.saveState();
+      this.renderBoard();
+
+      if (this.backend && this.backend.isConnected) {
+        this.backend.reorderPost(movedCard.id, targetSection.id, (insertIdx + 1) * 1000.0);
+      }
     });
 
     return el;
@@ -2179,6 +2494,18 @@ export class PadlesShelfApp {
     const data = this.findCardAndSection(cardId);
     if (!data) return;
     const { card, section } = data;
+
+    if (card.attachment && card.attachment.type === 'micro-component') {
+      this.openMicroComponentModal({
+        mode: 'edit-card',
+        cardId: card.id,
+        sectionId: section.id,
+        componentType: card.attachment.componentType,
+        data: card.attachment.data,
+        fullWidth: card.attachment.fullWidth !== false
+      });
+      return;
+    }
 
     this.editingCardId = card.id;
 
@@ -3338,6 +3665,17 @@ export class PadlesShelfApp {
   initSectionContextMenu() {
     if (!this.sectionContextMenu) return;
 
+    this.sectionContextMenu.querySelectorAll('.section-menu-color-dot[data-section-color]').forEach(dot => {
+      dot.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const sectionId = this.activeSectionContextId;
+        const colorKey = dot.dataset.sectionColor || 'default';
+        this.sectionContextMenu.hidden = true;
+        if (!sectionId || !this.requireAuth('customize sections') || !this.isBoardOwner()) return;
+        this.updateSectionStyle(sectionId, { color: colorKey });
+      });
+    });
+
     this.sectionContextMenu.querySelectorAll('.menu-action-item').forEach(btn => {
       btn.addEventListener('click', async (e) => {
         e.stopPropagation();
@@ -3352,6 +3690,17 @@ export class PadlesShelfApp {
         switch (action) {
           case 'add-post':
             this.openComposer(sectionId);
+            break;
+          case 'add-component':
+            if (!this.requireAuth('add components')) return;
+            this.openMicroComponentModal({ placementType: 'section', sectionId });
+            break;
+          case 'add-board-block-below':
+            if (!this.requireAuth('add board blocks') || !this.isBoardOwner()) {
+              this.showToast('Only the board owner can add board blocks');
+              return;
+            }
+            this.openMicroComponentModal({ placementType: 'board-after', afterSectionId: sectionId });
             break;
           case 'start-slideshow':
             this.showToast(`Starting slideshow from ${section.title}`);
@@ -3394,6 +3743,17 @@ export class PadlesShelfApp {
             }
             break;
           }
+          case 'customize-section':
+            if (!this.requireAuth('customize sections')) return;
+            if (!this.isBoardOwner()) {
+              this.showToast('Only the board owner can customize sections');
+              return;
+            }
+            this.openCustomizeSectionModal(sectionId);
+            break;
+          case 'toggle-collapse-section':
+            this.toggleSectionCollapsed(sectionId);
+            break;
           case 'rename-section': {
             this.startInlineSectionRename(section.id);
             break;
@@ -3424,11 +3784,24 @@ export class PadlesShelfApp {
               danger: true
             });
             if (confirmed) {
+              const prevSec = sectionIndex > 0 ? this.state.sections[sectionIndex - 1] : null;
+              const fallbackAfterId = prevSec ? prevSec.id : null;
+              const boardBlocks = this.getBoardBlocks();
+              let blocksChanged = false;
+              boardBlocks.forEach(b => {
+                if (b.afterSectionId === sectionId) {
+                  b.afterSectionId = fallbackAfterId;
+                  blocksChanged = true;
+                }
+              });
               this.state.sections = this.state.sections.filter(s => s.id !== sectionId);
               this.saveState();
               this.renderBoard();
               this.updateSectionSelectorUI();
               this.showToast(`Deleted ${section.title}`);
+              if (blocksChanged && this.isBoardOwner()) {
+                this.syncSettingsToCloud();
+              }
               if (this.backend && this.backend.isConnected) {
                 this.backend.deleteSection(sectionId);
               }
@@ -3507,6 +3880,116 @@ export class PadlesShelfApp {
     });
   }
 
+  openCustomizeSectionModal(sectionId) {
+    const section = (this.state.sections || []).find(s => s.id === sectionId);
+    if (!section) return;
+
+    const palette = this.getSectionColorPalette();
+    const cur = this.getSectionStyle(sectionId);
+
+    let modal = document.getElementById('customizeSectionModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'customizeSectionModal';
+      modal.className = 'submodal-backdrop';
+      modal.innerHTML = `
+        <div class="submodal-dialog customize-section-dialog" role="dialog" aria-modal="true" aria-labelledby="customizeSectionTitle">
+          <div class="submodal-header">
+            <h4 id="customizeSectionTitle">Customize section</h4>
+            <button type="button" id="closeCustomizeSectionBtn" class="modal-close" aria-label="Close">&times;</button>
+          </div>
+          <form class="submodal-body customize-section-form" id="customizeSectionForm">
+            <div class="customize-section-field">
+              <label>Bar Color</label>
+              <div class="customize-section-colors" id="customizeSectionColors"></div>
+            </div>
+            <div class="customize-section-field">
+              <label for="customizeSectionIconInput">Icon / Emoji (optional)</label>
+              <div style="display:flex; gap:8px; align-items:center;">
+                <input type="text" id="customizeSectionIconInput" class="tool-modal-input" maxlength="8" placeholder="e.g. 🔬" style="width:90px; text-align:center;" />
+                <div class="customize-section-emoji-presets" id="customizeSectionEmojiPresets"></div>
+              </div>
+            </div>
+            <div class="customize-section-field">
+              <label for="customizeSectionDescInput">Subtitle / Description (optional)</label>
+              <input type="text" id="customizeSectionDescInput" class="tool-modal-input" maxlength="140" placeholder="Short description under the section bar..." />
+            </div>
+            <div class="customize-section-footer">
+              <button type="button" id="resetCustomizeSectionBtn" class="padles-confirm-cancel-btn">Reset</button>
+              <button type="submit" class="padles-confirm-ok-btn">Save</button>
+            </div>
+          </form>
+        </div>
+      `;
+      document.body.appendChild(modal);
+
+      modal.querySelector('#closeCustomizeSectionBtn')?.addEventListener('click', () => { modal.hidden = true; });
+      modal.addEventListener('click', (e) => { if (e.target === modal) modal.hidden = true; });
+    }
+
+    const titleEl = modal.querySelector('#customizeSectionTitle');
+    if (titleEl) titleEl.textContent = `Customize "${section.title}"`;
+
+    let chosenColor = cur.color;
+    const colorsEl = modal.querySelector('#customizeSectionColors');
+    if (colorsEl) {
+      colorsEl.innerHTML = '';
+      Object.entries(palette).forEach(([key, info]) => {
+        const swatch = document.createElement('button');
+        swatch.type = 'button';
+        swatch.className = `customize-section-swatch ${key === chosenColor ? 'active' : ''}`;
+        swatch.title = info.label;
+        swatch.style.background = info.bg;
+        swatch.addEventListener('click', () => {
+          chosenColor = key;
+          colorsEl.querySelectorAll('.customize-section-swatch').forEach(b => b.classList.remove('active'));
+          swatch.classList.add('active');
+        });
+        colorsEl.appendChild(swatch);
+      });
+    }
+
+    const iconInput = modal.querySelector('#customizeSectionIconInput');
+    const descInput = modal.querySelector('#customizeSectionDescInput');
+    if (iconInput) iconInput.value = cur.icon || '';
+    if (descInput) descInput.value = cur.description || '';
+
+    const presetsEl = modal.querySelector('#customizeSectionEmojiPresets');
+    if (presetsEl) {
+      presetsEl.innerHTML = '';
+      ['🔬', '🧪', '📚', '💡', '📌', '✅', '🚀', '🎯', 'Clear'].forEach(item => {
+        const pBtn = document.createElement('button');
+        pBtn.type = 'button';
+        pBtn.className = 'customize-section-emoji-btn';
+        pBtn.textContent = item;
+        pBtn.addEventListener('click', () => {
+          if (iconInput) iconInput.value = item === 'Clear' ? '' : item;
+        });
+        presetsEl.appendChild(pBtn);
+      });
+    }
+
+    modal.querySelector('#resetCustomizeSectionBtn').onclick = () => {
+      this.updateSectionStyle(sectionId, { color: 'default', icon: '', description: '' });
+      modal.hidden = true;
+      this.showToast('Section style reset');
+    };
+
+    modal.querySelector('#customizeSectionForm').onsubmit = (e) => {
+      e.preventDefault();
+      this.updateSectionStyle(sectionId, {
+        color: chosenColor,
+        icon: (iconInput?.value || '').trim(),
+        description: (descInput?.value || '').trim()
+      });
+      modal.hidden = true;
+      this.showToast('Section customized');
+    };
+
+    modal.hidden = false;
+    setTimeout(() => descInput?.focus(), 40);
+  }
+
   openSectionContextMenu(sectionId, targetEl, mouseEvent = null) {
     this.closeAllPopovers();
     this.activeSectionContextId = sectionId;
@@ -3514,10 +3997,33 @@ export class PadlesShelfApp {
 
     const isLoggedIn = this.isUserLoggedIn();
     const isOwner = this.isBoardOwner();
-    const guestAllowed = new Set(['start-slideshow', 'copy-section-name']);
+    const secStyle = this.getSectionStyle(sectionId);
+    const guestAllowed = new Set(['start-slideshow', 'copy-section-name', 'toggle-collapse-section']);
     if (isLoggedIn) {
       guestAllowed.add('add-post');
+      guestAllowed.add('add-component');
     }
+
+    const colorRow = this.sectionContextMenu.querySelector('.section-menu-color-row');
+    if (colorRow) {
+      colorRow.style.display = isOwner ? 'flex' : 'none';
+      colorRow.querySelectorAll('.section-menu-color-dot').forEach(dot => {
+        dot.classList.toggle('active', dot.dataset.sectionColor === secStyle.color);
+      });
+    }
+
+    const collapseLabel = this.sectionContextMenu.querySelector('[data-action="toggle-collapse-section"] span');
+    if (collapseLabel) {
+      collapseLabel.textContent = secStyle.collapsed ? 'Expand section' : 'Collapse section';
+    }
+
+    const isVerticalLayout = ['wall', 'grid', 'stream', 'rows'].includes(document.body.dataset.layoutFormat || 'columns');
+    const newLeftLabel = this.sectionContextMenu.querySelector('[data-action="new-section-left"] span');
+    const newRightLabel = this.sectionContextMenu.querySelector('[data-action="new-section-right"] span');
+    const moveRightLabel = this.sectionContextMenu.querySelector('[data-action="move-section-right"] span');
+    if (newLeftLabel) newLeftLabel.textContent = isVerticalLayout ? 'New section above' : 'New section left';
+    if (newRightLabel) newRightLabel.textContent = isVerticalLayout ? 'New section below' : 'New section right';
+    if (moveRightLabel) moveRightLabel.textContent = isVerticalLayout ? 'Move section down' : 'Move section right';
 
     this.sectionContextMenu.querySelectorAll('.menu-action-item').forEach(btn => {
       const action = btn.dataset.action;
@@ -3646,6 +4152,10 @@ export class PadlesShelfApp {
         switch (action) {
           case 'board-add-post':
             this.openComposer();
+            break;
+          case 'board-add-component':
+            if (!this.requireAuth('add components') || !this.isBoardOwner()) return;
+            this.openMicroComponentModal({ placementType: 'board-top' });
             break;
           case 'board-add-section':
             document.getElementById('addSectionBtn')?.click();
@@ -4030,7 +4540,14 @@ export class PadlesShelfApp {
       this.detailMediaCanvas.innerHTML = '';
       if (card.attachment) {
         const att = card.attachment;
-        if (att.type === 'poll') {
+        if (att.type === 'micro-component') {
+          this.detailMediaCanvas.innerHTML = `
+            <div class="detail-micro-component-stage">
+              ${renderMicroComponentInnerHtml(att.componentType, att.data, { compact: false })}
+            </div>
+          `;
+          this.refreshCountdownDisplays();
+        } else if (att.type === 'poll') {
           const votedOptions = JSON.parse(localStorage.getItem(`padles_voted_${card.id}`) || '[]');
           const totalVotes = att.totalVotes || 0;
           let optionsHtml = '';
@@ -4677,6 +5194,21 @@ export class PadlesShelfApp {
       case 'locationsearch':
         this.openLocationModal();
         break;
+      case 'component-divider':
+      case 'component-text-block':
+      case 'component-countdown':
+      case 'component-faq':
+      case 'component-link-buttons':
+      case 'component-callout': {
+        const compType = toolId.replace('component-', '');
+        const targetSec = this.composerState?.selectedSectionId || this.state.sections?.[0]?.id;
+        this.openMicroComponentModal({
+          componentType: compType,
+          placementType: 'section',
+          sectionId: targetSec
+        });
+        break;
+      }
       default:
         this.showToast(`${toolId} selected`);
         break;
@@ -8587,6 +9119,13 @@ export class PadlesShelfApp {
     document.getElementById('postSizeStandardBtn')?.addEventListener('click', () => { this.applyPostSize('standard'); this.saveState(); this.syncSettingsToCloud(); });
     document.getElementById('postSizeWideBtn')?.addEventListener('click', () => { this.applyPostSize('wide'); this.saveState(); this.syncSettingsToCloud(); });
 
+    document.getElementById('sectionBarStyleTabBtn')?.addEventListener('click', () => { this.applySectionBarStyle('tab'); this.saveState(); this.syncSettingsToCloud(); });
+    document.getElementById('sectionBarStylePillBtn')?.addEventListener('click', () => { this.applySectionBarStyle('pill'); this.saveState(); this.syncSettingsToCloud(); });
+    document.getElementById('sectionBarStyleUnderlineBtn')?.addEventListener('click', () => { this.applySectionBarStyle('underline'); this.saveState(); this.syncSettingsToCloud(); });
+
+    document.getElementById('sectionCountOnBtn')?.addEventListener('click', () => { this.applySectionPostCount(true); this.saveState(); this.syncSettingsToCloud(); });
+    document.getElementById('sectionCountOffBtn')?.addEventListener('click', () => { this.applySectionPostCount(false); this.saveState(); this.syncSettingsToCloud(); });
+
     // 3. Layout Section
     document.getElementById('newPostFirstBtn')?.addEventListener('click', () => { this.applyNewPostPosition('first'); this.saveState(); this.syncSettingsToCloud(); });
     document.getElementById('newPostLastBtn')?.addEventListener('click', () => { this.applyNewPostPosition('last'); this.saveState(); this.syncSettingsToCloud(); });
@@ -9113,6 +9652,10 @@ export class PadlesShelfApp {
     // 7. Post Size
     this.applyPostSize(s.postSize || 'standard');
 
+    // 7b. Section Bar Style & Post Count
+    this.applySectionBarStyle(s.sectionBarStyle || 'tab');
+    this.applySectionPostCount(s.showSectionPostCount !== false);
+
     // 8. Layout Format (sync popover & apply)
     this.selectFormatFromPopover(s.layoutFormat || 'columns', true);
 
@@ -9234,6 +9777,25 @@ export class PadlesShelfApp {
     document.getElementById('postSizeWideBtn')?.classList.toggle('active', size === 'wide');
     if (!this.state.settings) this.state.settings = {};
     this.state.settings.postSize = size;
+  }
+
+  applySectionBarStyle(style) {
+    const normalized = ['tab', 'pill', 'underline'].includes(style) ? style : 'tab';
+    document.body.dataset.sectionBarStyle = normalized;
+    document.getElementById('sectionBarStyleTabBtn')?.classList.toggle('active', normalized === 'tab');
+    document.getElementById('sectionBarStylePillBtn')?.classList.toggle('active', normalized === 'pill');
+    document.getElementById('sectionBarStyleUnderlineBtn')?.classList.toggle('active', normalized === 'underline');
+    if (!this.state.settings) this.state.settings = {};
+    this.state.settings.sectionBarStyle = normalized;
+  }
+
+  applySectionPostCount(show) {
+    const visible = Boolean(show);
+    document.body.classList.toggle('hide-section-post-count', !visible);
+    document.getElementById('sectionCountOnBtn')?.classList.toggle('active', visible);
+    document.getElementById('sectionCountOffBtn')?.classList.toggle('active', !visible);
+    if (!this.state.settings) this.state.settings = {};
+    this.state.settings.showSectionPostCount = visible;
   }
 
   applyLayoutFormat(format) {
@@ -10864,6 +11426,8 @@ export class PadlesShelfApp {
     if (this.surfaceHeaderBlock) this.surfaceHeaderBlock.style.display = 'none';
     if (this.boardContainer) this.boardContainer.style.display = 'none';
     if (this.floatingPostContainer) this.floatingPostContainer.style.display = 'none';
+    const bannerZoneAuth = document.getElementById('boardBlocksBannerZone');
+    if (bannerZoneAuth) bannerZoneAuth.hidden = true;
     this.setAuthMode(mode, 'standalone');
     this.authStandaloneView.hidden = false;
     const emailInput = document.getElementById('authStandaloneEmailInput');
@@ -11541,6 +12105,8 @@ export class PadlesShelfApp {
     if (this.surfaceHeaderBlock) this.surfaceHeaderBlock.style.display = 'none';
     if (this.boardContainer) this.boardContainer.style.display = 'none';
     if (this.floatingPostContainer) this.floatingPostContainer.style.display = 'none';
+    const bannerZoneDash = document.getElementById('boardBlocksBannerZone');
+    if (bannerZoneDash) bannerZoneDash.hidden = true;
 
     this.setDashboardTab(tab);
     if (pushHistory) {
@@ -11821,6 +12387,8 @@ export class PadlesShelfApp {
     if (this.surfaceHeaderBlock) this.surfaceHeaderBlock.style.display = 'none';
     if (this.boardContainer) this.boardContainer.style.display = 'none';
     if (this.floatingPostContainer) this.floatingPostContainer.style.display = 'none';
+    const bannerZoneLanding = document.getElementById('boardBlocksBannerZone');
+    if (bannerZoneLanding) bannerZoneLanding.hidden = true;
     if (this.userAccountDropdown) this.userAccountDropdown.hidden = true;
     if (this.notificationsDropdown) this.notificationsDropdown.hidden = true;
 
@@ -12374,6 +12942,887 @@ export class PadlesShelfApp {
       setTimeout(updateToolbarStates, 0);
     });
     document.addEventListener('selectionchange', updateToolbarStates);
+  }
+
+  /* ========================================================================
+     s.id-Inspired Microsite Components (Board-Level & In-Section Blocks)
+     ======================================================================== */
+
+  getBoardBlocks() {
+    const blocks = this.state?.settings?.boardBlocks;
+    return Array.isArray(blocks) ? blocks : [];
+  }
+
+  ensureBoardBlocksArray() {
+    if (!this.state.settings) this.state.settings = {};
+    if (!Array.isArray(this.state.settings.boardBlocks)) {
+      this.state.settings.boardBlocks = [];
+    }
+    return this.state.settings.boardBlocks;
+  }
+
+  appendBoardBlocksForSlot(containerEl, afterSectionId, renderedIdsSet = null) {
+    if (!containerEl) return;
+    const blocks = this.getBoardBlocks();
+    blocks.forEach(block => {
+      if ((block.afterSectionId || null) === (afterSectionId || null)) {
+        if (renderedIdsSet) renderedIdsSet.add(block.id);
+        containerEl.appendChild(this.renderBoardMicroBlockElement(block));
+      }
+    });
+  }
+
+  appendOrphanBoardBlocks(containerEl, renderedIdsSet) {
+    if (!containerEl || !renderedIdsSet) return;
+    const blocks = this.getBoardBlocks();
+    blocks.forEach(block => {
+      if (!renderedIdsSet.has(block.id)) {
+        renderedIdsSet.add(block.id);
+        containerEl.appendChild(this.renderBoardMicroBlockElement(block));
+      }
+    });
+  }
+
+  renderBoardBlocksBannerZone() {
+    const zone = document.getElementById('boardBlocksBannerZone');
+    if (!zone) return;
+    zone.innerHTML = '';
+    const isBoardVisible = !this.boardContainer || this.boardContainer.style.display !== 'none';
+    const blocks = this.getBoardBlocks();
+    if (blocks.length === 0 || !isBoardVisible) {
+      zone.hidden = true;
+      return;
+    }
+
+    const sectionOrder = new Map((this.state.sections || []).map((s, idx) => [s.id, idx]));
+    const ordered = [...blocks].sort((a, b) => {
+      const aOrd = a.afterSectionId && sectionOrder.has(a.afterSectionId) ? sectionOrder.get(a.afterSectionId) + 1 : 0;
+      const bOrd = b.afterSectionId && sectionOrder.has(b.afterSectionId) ? sectionOrder.get(b.afterSectionId) + 1 : 0;
+      return aOrd - bOrd;
+    });
+
+    ordered.forEach(block => {
+      zone.appendChild(this.renderBoardMicroBlockElement(block));
+    });
+    zone.hidden = false;
+  }
+
+  renderBoardMicroBlockElement(block) {
+    const wrap = document.createElement('div');
+    wrap.className = `board-micro-block-wrap micro-type-${block.componentType}`;
+    wrap.dataset.boardBlockId = block.id;
+
+    const innerHtml = renderMicroComponentInnerHtml(block.componentType, block.data, { isBoardLevel: true });
+    const isOwner = this.isBoardOwner();
+
+    wrap.innerHTML = `
+      <div class="board-micro-block-content">${innerHtml}</div>
+      ${isOwner ? `
+        <div class="board-micro-block-actions" aria-label="Block actions">
+          <button type="button" class="board-block-action-btn" data-block-action="up" title="Move block up" aria-label="Move block up">↑</button>
+          <button type="button" class="board-block-action-btn" data-block-action="down" title="Move block down" aria-label="Move block down">↓</button>
+          <button type="button" class="board-block-action-btn" data-block-action="edit" title="Edit component" aria-label="Edit component">Edit</button>
+          <button type="button" class="board-block-action-btn is-danger" data-block-action="delete" title="Delete component" aria-label="Delete component">✕</button>
+        </div>
+      ` : ''}
+    `;
+
+    if (isOwner) {
+      wrap.querySelector('[data-block-action="up"]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.moveBoardBlock(block.id, -1);
+      });
+      wrap.querySelector('[data-block-action="down"]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.moveBoardBlock(block.id, 1);
+      });
+      wrap.querySelector('[data-block-action="edit"]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.openMicroComponentModal({
+          mode: 'edit-board-block',
+          blockId: block.id,
+          componentType: block.componentType,
+          data: block.data,
+          placementType: block.afterSectionId ? 'board-after' : 'board-top',
+          afterSectionId: block.afterSectionId || null
+        });
+      });
+      wrap.querySelector('[data-block-action="delete"]')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.deleteBoardBlock(block.id);
+      });
+    }
+
+    return wrap;
+  }
+
+  moveBoardBlock(blockId, delta) {
+    if (!this.requireAuth('reorder board blocks') || !this.isBoardOwner()) return;
+    const blocks = this.ensureBoardBlocksArray();
+    const idx = blocks.findIndex(b => b.id === blockId);
+    if (idx === -1) return;
+
+    const current = blocks[idx];
+    const slotKey = current.afterSectionId || null;
+    const slotIndices = [];
+    blocks.forEach((b, i) => {
+      if ((b.afterSectionId || null) === slotKey) slotIndices.push(i);
+    });
+    const posInSlot = slotIndices.indexOf(idx);
+    const swapPos = posInSlot + delta;
+
+    if (swapPos >= 0 && swapPos < slotIndices.length) {
+      const targetIdx = slotIndices[swapPos];
+      [blocks[idx], blocks[targetIdx]] = [blocks[targetIdx], blocks[idx]];
+    } else {
+      // Shift placement slot across sections when reaching slot boundary
+      const sections = this.state.sections || [];
+      const slots = [null, ...sections.map(s => s.id)];
+      const curSlotPos = slots.indexOf(slotKey);
+      const nextSlotPos = curSlotPos + delta;
+      if (nextSlotPos < 0 || nextSlotPos >= slots.length) {
+        this.showToast(delta < 0 ? 'Already at top of board' : 'Already at bottom of board');
+        return;
+      }
+      current.afterSectionId = slots[nextSlotPos];
+    }
+
+    this.saveState();
+    this.renderBoard();
+    if (this.isBoardOwner()) this.syncSettingsToCloud();
+  }
+
+  async deleteBoardBlock(blockId) {
+    if (!this.requireAuth('delete board blocks') || !this.isBoardOwner()) return;
+    const blocks = this.getBoardBlocks();
+    const block = blocks.find(b => b.id === blockId);
+    if (!block) return;
+
+    const label = getMicroComponentSummaryTitle(block.componentType, block.data);
+    const confirmed = await this.showConfirmModal({
+      title: 'Delete component?',
+      message: `Remove "${label}" from the board?`,
+      confirmLabel: 'Delete',
+      danger: true
+    });
+    if (!confirmed) return;
+
+    this.state.settings.boardBlocks = blocks.filter(b => b.id !== blockId);
+    this.saveState();
+    this.renderBoard();
+    if (this.isBoardOwner()) this.syncSettingsToCloud();
+    this.showToast(`Removed "${label}"`);
+  }
+
+  startCountdownTicker() {
+    if (this._countdownTickerId) return;
+    this._countdownTickerId = setInterval(() => {
+      this.refreshCountdownDisplays();
+    }, 1000);
+  }
+
+  refreshCountdownDisplays() {
+    const nodes = document.querySelectorAll('[data-countdown-target]');
+    if (nodes.length === 0) return;
+
+    nodes.forEach(node => {
+      const target = node.getAttribute('data-countdown-target');
+      const parts = computeCountdownParts(target);
+      const grid = node.querySelector('.micro-countdown-grid');
+      const expEl = node.querySelector('.micro-countdown-expired-msg');
+
+      node.classList.toggle('is-expired', parts.expired);
+      if (grid) grid.hidden = parts.expired;
+      if (expEl) expEl.hidden = !parts.expired;
+
+      if (!parts.expired) {
+        const daysEl = node.querySelector('[data-unit="days"]');
+        const hrsEl = node.querySelector('[data-unit="hours"]');
+        const minsEl = node.querySelector('[data-unit="mins"]');
+        const secsEl = node.querySelector('[data-unit="secs"]');
+        if (daysEl) daysEl.textContent = parts.days;
+        if (hrsEl) hrsEl.textContent = parts.hours;
+        if (minsEl) minsEl.textContent = parts.mins;
+        if (secsEl) secsEl.textContent = parts.secs;
+      }
+    });
+  }
+
+  initMicroComponents() {
+    this.microComponentModal = document.getElementById('microComponentModal');
+    this.microComponentModalTitle = document.getElementById('microComponentModalTitle');
+    this.microModalBackBtn = document.getElementById('microModalBackBtn');
+    this.microComponentCloseBtn = document.getElementById('microComponentCloseBtn');
+    this.microComponentPickerView = document.getElementById('microComponentPickerView');
+    this.microComponentTypeGrid = document.getElementById('microComponentTypeGrid');
+    this.microComponentConfigView = document.getElementById('microComponentConfigView');
+    this.microPlacementSelect = document.getElementById('microPlacementSelect');
+    this.microFullWidthToggleWrap = document.getElementById('microFullWidthToggleWrap');
+    this.microFullWidthCheckbox = document.getElementById('microFullWidthCheckbox');
+    this.microComponentFieldsContainer = document.getElementById('microComponentFieldsContainer');
+    this.microComponentLivePreview = document.getElementById('microComponentLivePreview');
+    this.microComponentCancelBtn = document.getElementById('microComponentCancelBtn');
+    this.microComponentSaveBtn = document.getElementById('microComponentSaveBtn');
+
+    this._microModalCtx = {
+      mode: 'new',
+      componentType: 'divider',
+      data: getDefaultMicroComponentData('divider'),
+      cardId: null,
+      blockId: null,
+      sectionId: null,
+      afterSectionId: null,
+      fullWidth: true
+    };
+
+    const addComponentBtn = document.getElementById('addComponentBtn');
+    if (addComponentBtn) {
+      addComponentBtn.addEventListener('click', () => {
+        if (!this.requireAuth('add a component')) return;
+        if (!this.isBoardOwner()) {
+          this.showToast('Only the board owner can add board-level components');
+          return;
+        }
+        this.openMicroComponentModal({ placementType: 'board-top' });
+      });
+    }
+
+    if (!this.microComponentModal) {
+      this.startCountdownTicker();
+      return;
+    }
+
+    this.microComponentCloseBtn?.addEventListener('click', () => this.closeMicroComponentModal());
+    this.microComponentCancelBtn?.addEventListener('click', () => this.closeMicroComponentModal());
+    this.microModalBackBtn?.addEventListener('click', () => this.showMicroPickerStep());
+
+    this.microComponentModal.addEventListener('click', (e) => {
+      if (e.target === this.microComponentModal) {
+        this.closeMicroComponentModal();
+      }
+    });
+
+    this.microPlacementSelect?.addEventListener('change', () => {
+      this.syncMicroPlacementControlVisibility();
+      this.updateMicroLivePreview();
+    });
+
+    this.microFullWidthCheckbox?.addEventListener('change', () => {
+      this.updateMicroLivePreview();
+    });
+
+    this.microComponentConfigView?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.saveMicroComponentModal();
+    });
+
+    this.startCountdownTicker();
+  }
+
+  openMicroComponentModal(opts = {}) {
+    this.closeAllPopovers();
+    if (!this.requireAuth('add or edit components')) return;
+    if (!this.microComponentModal) return;
+
+    const mode = opts.mode || 'new';
+    const isEdit = mode === 'edit-card' || mode === 'edit-board-block';
+    const firstSecId = this.state.sections?.[0]?.id || null;
+
+    let initialPlacement = 'section:' + (opts.sectionId || firstSecId || '');
+    if (opts.placementType === 'board-top') {
+      initialPlacement = 'board:top';
+    } else if (opts.placementType === 'board-after' && opts.afterSectionId) {
+      initialPlacement = `board:${opts.afterSectionId}`;
+    } else if (mode === 'edit-board-block') {
+      initialPlacement = opts.afterSectionId ? `board:${opts.afterSectionId}` : 'board:top';
+    } else if (!this.state.sections?.length && this.isBoardOwner()) {
+      initialPlacement = 'board:top';
+    }
+
+    const componentType = opts.componentType || null;
+    this._microModalCtx = {
+      mode,
+      componentType: componentType || 'divider',
+      data: componentType
+        ? normalizeMicroComponentData(componentType, opts.data || getDefaultMicroComponentData(componentType))
+        : getDefaultMicroComponentData('divider'),
+      cardId: opts.cardId || null,
+      blockId: opts.blockId || null,
+      sectionId: opts.sectionId || firstSecId,
+      initialPlacement,
+      fullWidth: opts.fullWidth !== undefined ? Boolean(opts.fullWidth) : true
+    };
+
+    this.populateMicroPlacementSelect(initialPlacement);
+    if (this.microFullWidthCheckbox) {
+      this.microFullWidthCheckbox.checked = this._microModalCtx.fullWidth;
+    }
+
+    if (componentType) {
+      this.showMicroConfigStep(componentType, this._microModalCtx.data, isEdit);
+    } else {
+      this.showMicroPickerStep();
+    }
+
+    this.microComponentModal.hidden = false;
+  }
+
+  closeMicroComponentModal() {
+    if (this.microComponentModal) {
+      this.microComponentModal.hidden = true;
+    }
+  }
+
+  populateMicroPlacementSelect(selectedValue) {
+    if (!this.microPlacementSelect) return;
+    const isOwner = this.isBoardOwner();
+    const sections = this.state.sections || [];
+    const options = [];
+
+    sections.forEach(sec => {
+      options.push({ value: `section:${sec.id}`, label: `Inside section: ${sec.title}` });
+    });
+
+    if (isOwner) {
+      options.push({ value: 'board:top', label: 'Board block: Top of board (full width)' });
+      sections.forEach(sec => {
+        options.push({ value: `board:${sec.id}`, label: `Board block: After "${sec.title}"` });
+      });
+    }
+
+    this.microPlacementSelect.innerHTML = options
+      .map(opt => `<option value="${this.escapeHtml(opt.value)}">${this.escapeHtml(opt.label)}</option>`)
+      .join('');
+
+    if (options.some(o => o.value === selectedValue)) {
+      this.microPlacementSelect.value = selectedValue;
+    }
+    this.syncMicroPlacementControlVisibility();
+  }
+
+  syncMicroPlacementControlVisibility() {
+    const val = this.microPlacementSelect?.value || '';
+    const isSectionPlacement = val.startsWith('section:');
+    if (this.microFullWidthToggleWrap) {
+      this.microFullWidthToggleWrap.style.display = isSectionPlacement ? 'inline-flex' : 'none';
+    }
+  }
+
+  showMicroPickerStep() {
+    if (!this.microComponentPickerView || !this.microComponentConfigView) return;
+    this.microComponentPickerView.hidden = false;
+    this.microComponentConfigView.hidden = true;
+    if (this.microModalBackBtn) this.microModalBackBtn.hidden = true;
+    if (this.microComponentModalTitle) this.microComponentModalTitle.textContent = 'Add Component';
+
+    if (this.microComponentTypeGrid) {
+      this.microComponentTypeGrid.innerHTML = '';
+      MICRO_COMPONENT_META.forEach(meta => {
+        const cardBtn = document.createElement('button');
+        cardBtn.type = 'button';
+        cardBtn.className = 'micro-picker-card';
+        cardBtn.innerHTML = `
+          <span class="micro-picker-card-icon">${meta.svg}</span>
+          <span class="micro-picker-card-title">${this.escapeHtml(meta.label)}</span>
+          <span class="micro-picker-card-desc">${this.escapeHtml(meta.shortDesc)}</span>
+        `;
+        cardBtn.addEventListener('click', () => {
+          const freshData = getDefaultMicroComponentData(meta.type);
+          this._microModalCtx.componentType = meta.type;
+          this._microModalCtx.data = freshData;
+          this.showMicroConfigStep(meta.type, freshData, false);
+        });
+        this.microComponentTypeGrid.appendChild(cardBtn);
+      });
+    }
+  }
+
+  showMicroConfigStep(componentType, data, isEdit = false) {
+    if (!this.microComponentPickerView || !this.microComponentConfigView) return;
+    this.microComponentPickerView.hidden = true;
+    this.microComponentConfigView.hidden = false;
+
+    const meta = MICRO_COMPONENT_META.find(m => m.type === componentType);
+    const label = meta ? meta.label : 'Component';
+    if (this.microComponentModalTitle) {
+      this.microComponentModalTitle.textContent = isEdit ? `Edit ${label}` : `Configure ${label}`;
+    }
+    if (this.microModalBackBtn) {
+      this.microModalBackBtn.hidden = isEdit;
+    }
+    if (this.microComponentSaveBtn) {
+      this.microComponentSaveBtn.textContent = isEdit ? 'Save Changes' : 'Insert Component';
+    }
+
+    this._microModalCtx.componentType = componentType;
+    this._microModalCtx.data = normalizeMicroComponentData(componentType, data);
+    this.renderMicroComponentConfigFields(componentType, this._microModalCtx.data);
+    this.syncMicroPlacementControlVisibility();
+    this.updateMicroLivePreview();
+  }
+
+  renderMicroComponentConfigFields(componentType, data) {
+    const container = this.microComponentFieldsContainer;
+    if (!container) return;
+    container.innerHTML = '';
+
+    if (componentType === 'divider') {
+      container.innerHTML = `
+        <div class="micro-form-grid-2">
+          <div class="micro-form-group">
+            <label for="microDivStyle">Line Style</label>
+            <select id="microDivStyle" class="tool-modal-input">
+              <option value="solid" ${data.style === 'solid' ? 'selected' : ''}>Solid Line</option>
+              <option value="dashed" ${data.style === 'dashed' ? 'selected' : ''}>Dashed Line</option>
+              <option value="dotted" ${data.style === 'dotted' ? 'selected' : ''}>Dotted Line</option>
+              <option value="spacer" ${data.style === 'spacer' ? 'selected' : ''}>Invisible Spacer</option>
+            </select>
+          </div>
+          <div class="micro-form-group">
+            <label for="microDivSpacing">Vertical Spacing</label>
+            <select id="microDivSpacing" class="tool-modal-input">
+              <option value="sm" ${data.spacing === 'sm' ? 'selected' : ''}>Compact</option>
+              <option value="md" ${data.spacing === 'md' ? 'selected' : ''}>Medium</option>
+              <option value="lg" ${data.spacing === 'lg' ? 'selected' : ''}>Tall</option>
+            </select>
+          </div>
+        </div>
+        <div class="micro-form-grid-2">
+          <div class="micro-form-group">
+            <label for="microDivLabel">Center Pill Label (optional)</label>
+            <input type="text" id="microDivLabel" class="tool-modal-input" maxlength="80" placeholder="e.g. Week 4 Resources" value="${this.escapeHtml(data.label)}" />
+          </div>
+          <div class="micro-form-group">
+            <label for="microDivColor">Accent Color (optional)</label>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input type="color" id="microDivColorPicker" value="${/^#[0-9a-f]{6}$/i.test(data.color || '') ? data.color : '#38bdf8'}" class="micro-color-input" />
+              <input type="text" id="microDivColor" class="tool-modal-input" placeholder="Auto" value="${this.escapeHtml(data.color)}" />
+            </div>
+          </div>
+        </div>
+        <div class="micro-form-group">
+          <label for="microDivThickness">Line Thickness</label>
+          <select id="microDivThickness" class="tool-modal-input">
+            <option value="1" ${Number(data.thickness) === 1 ? 'selected' : ''}>Thin (1px)</option>
+            <option value="2" ${Number(data.thickness) === 2 ? 'selected' : ''}>Bold (2px)</option>
+          </select>
+        </div>
+      `;
+      const colorPicker = container.querySelector('#microDivColorPicker');
+      const colorInput = container.querySelector('#microDivColor');
+      colorPicker?.addEventListener('input', () => {
+        if (colorInput) colorInput.value = colorPicker.value;
+        this.updateMicroLivePreview();
+      });
+    } else if (componentType === 'text-block') {
+      container.innerHTML = `
+        <div class="micro-form-group">
+          <label for="microTextHeading">Heading</label>
+          <input type="text" id="microTextHeading" class="tool-modal-input" maxlength="140" placeholder="e.g. Welcome to Physics Resources" value="${this.escapeHtml(data.heading)}" />
+        </div>
+        <div class="micro-form-group">
+          <label for="microTextBody">Body / Instructions</label>
+          <textarea id="microTextBody" class="tool-modal-input micro-textarea" rows="3" maxlength="2000" placeholder="Write notes, class expectations, or section guidance...">${this.escapeHtml(data.body)}</textarea>
+        </div>
+        <div class="micro-form-grid-3">
+          <div class="micro-form-group">
+            <label for="microTextAlign">Alignment</label>
+            <select id="microTextAlign" class="tool-modal-input">
+              <option value="left" ${data.align === 'left' ? 'selected' : ''}>Left</option>
+              <option value="center" ${data.align === 'center' ? 'selected' : ''}>Center</option>
+              <option value="right" ${data.align === 'right' ? 'selected' : ''}>Right</option>
+            </select>
+          </div>
+          <div class="micro-form-group">
+            <label for="microTextSize">Text Scale</label>
+            <select id="microTextSize" class="tool-modal-input">
+              <option value="sm" ${data.size === 'sm' ? 'selected' : ''}>Small</option>
+              <option value="md" ${data.size === 'md' ? 'selected' : ''}>Medium</option>
+              <option value="lg" ${data.size === 'lg' ? 'selected' : ''}>Large</option>
+            </select>
+          </div>
+          <div class="micro-form-group">
+            <label for="microTextTone">Background</label>
+            <select id="microTextTone" class="tool-modal-input">
+              <option value="auto" ${data.tone === 'auto' ? 'selected' : ''}>Frameless</option>
+              <option value="card" ${data.tone === 'card' ? 'selected' : ''}>Frosted Surface</option>
+            </select>
+          </div>
+        </div>
+      `;
+    } else if (componentType === 'countdown') {
+      container.innerHTML = `
+        <div class="micro-form-group">
+          <label for="microCdTitle">Countdown Title</label>
+          <input type="text" id="microCdTitle" class="tool-modal-input" maxlength="120" placeholder="e.g. Midterm Exam Starts In" value="${this.escapeHtml(data.title)}" />
+        </div>
+        <div class="micro-form-grid-2">
+          <div class="micro-form-group">
+            <label for="microCdTarget">Target Date & Time</label>
+            <input type="datetime-local" id="microCdTarget" class="tool-modal-input" value="${this.escapeHtml(data.targetDate)}" required />
+          </div>
+          <div class="micro-form-group">
+            <label for="microCdAccent">Accent Color</label>
+            <input type="color" id="microCdAccent" class="micro-color-input micro-color-full" value="${this.escapeHtml(data.accent || '#de3163')}" />
+          </div>
+        </div>
+        <div class="micro-form-group">
+          <label for="microCdExpired">Message When Finished</label>
+          <input type="text" id="microCdExpired" class="tool-modal-input" maxlength="100" placeholder="Time is up!" value="${this.escapeHtml(data.expiredText)}" />
+        </div>
+      `;
+    } else if (componentType === 'faq') {
+      container.innerHTML = `
+        <div class="micro-form-group">
+          <label for="microFaqTitle">FAQ Heading (optional)</label>
+          <input type="text" id="microFaqTitle" class="tool-modal-input" maxlength="120" placeholder="e.g. Student FAQ" value="${this.escapeHtml(data.title)}" />
+        </div>
+        <div class="micro-form-group">
+          <label>Questions & Answers</label>
+          <div id="microFaqRows" class="micro-repeater-list"></div>
+          <button type="button" id="microAddFaqRowBtn" class="micro-add-row-btn">+ Add Q&A item</button>
+        </div>
+      `;
+      const rowsWrap = container.querySelector('#microFaqRows');
+      const appendFaqRow = (q = '', a = '') => {
+        if (!rowsWrap) return;
+        const row = document.createElement('div');
+        row.className = 'micro-repeater-card';
+        row.innerHTML = `
+          <div class="micro-repeater-card-head">
+            <input type="text" class="tool-modal-input micro-faq-q-input" placeholder="Question" maxlength="240" value="${this.escapeHtml(q)}" />
+            <button type="button" class="micro-remove-row-btn" title="Remove item" aria-label="Remove item">&times;</button>
+          </div>
+          <textarea class="tool-modal-input micro-textarea micro-faq-a-input" rows="2" placeholder="Answer..." maxlength="1500">${this.escapeHtml(a)}</textarea>
+        `;
+        row.querySelector('.micro-remove-row-btn')?.addEventListener('click', () => {
+          if (rowsWrap.children.length <= 1) {
+            this.showToast('FAQ needs at least 1 item');
+            return;
+          }
+          row.remove();
+          this.updateMicroLivePreview();
+        });
+        row.addEventListener('input', () => this.updateMicroLivePreview());
+        rowsWrap.appendChild(row);
+      };
+      (data.items || []).forEach(it => appendFaqRow(it.q, it.a));
+      container.querySelector('#microAddFaqRowBtn')?.addEventListener('click', () => {
+        if (rowsWrap && rowsWrap.children.length >= 20) {
+          this.showToast('Maximum 20 FAQ items allowed');
+          return;
+        }
+        appendFaqRow('', '');
+        this.updateMicroLivePreview();
+      });
+    } else if (componentType === 'link-buttons') {
+      container.innerHTML = `
+        <div class="micro-form-grid-2">
+          <div class="micro-form-group">
+            <label for="microLinksTitle">Group Heading (optional)</label>
+            <input type="text" id="microLinksTitle" class="tool-modal-input" maxlength="120" placeholder="e.g. Class Quick Links" value="${this.escapeHtml(data.title)}" />
+          </div>
+          <div class="micro-form-group">
+            <label for="microLinksLayout">Button Layout</label>
+            <select id="microLinksLayout" class="tool-modal-input">
+              <option value="row" ${data.layout === 'row' ? 'selected' : ''}>Horizontal Pills (Wrap)</option>
+              <option value="stack" ${data.layout === 'stack' ? 'selected' : ''}>Stacked Full Width</option>
+            </select>
+          </div>
+        </div>
+        <div class="micro-form-group">
+          <label>Link Buttons</label>
+          <div id="microLinkRows" class="micro-repeater-list"></div>
+          <button type="button" id="microAddLinkRowBtn" class="micro-add-row-btn">+ Add link button</button>
+        </div>
+      `;
+      const rowsWrap = container.querySelector('#microLinkRows');
+      const appendLinkRow = (item = { icon: '🔗', label: '', url: '', color: '#014e62' }) => {
+        if (!rowsWrap) return;
+        const row = document.createElement('div');
+        row.className = 'micro-repeater-card';
+        row.innerHTML = `
+          <div class="micro-link-row-grid">
+            <input type="text" class="tool-modal-input micro-link-icon-input" maxlength="6" placeholder="🔗" value="${this.escapeHtml(item.icon || '🔗')}" />
+            <input type="text" class="tool-modal-input micro-link-label-input" maxlength="60" placeholder="Button label" value="${this.escapeHtml(item.label || '')}" />
+            <input type="color" class="micro-color-input micro-link-color-input" value="${this.escapeHtml(item.color || '#014e62')}" title="Button color" />
+            <button type="button" class="micro-remove-row-btn" title="Remove button" aria-label="Remove button">&times;</button>
+          </div>
+          <input type="url" class="tool-modal-input micro-link-url-input" maxlength="500" placeholder="https://..." value="${this.escapeHtml(item.url || '')}" />
+        `;
+        row.querySelector('.micro-remove-row-btn')?.addEventListener('click', () => {
+          if (rowsWrap.children.length <= 1) {
+            this.showToast('At least 1 link button is required');
+            return;
+          }
+          row.remove();
+          this.updateMicroLivePreview();
+        });
+        row.addEventListener('input', () => this.updateMicroLivePreview());
+        rowsWrap.appendChild(row);
+      };
+      (data.items || []).forEach(it => appendLinkRow(it));
+      container.querySelector('#microAddLinkRowBtn')?.addEventListener('click', () => {
+        if (rowsWrap && rowsWrap.children.length >= 12) {
+          this.showToast('Maximum 12 buttons allowed');
+          return;
+        }
+        appendLinkRow({ icon: '🔗', label: 'New Link', url: 'https://', color: '#014e62' });
+        this.updateMicroLivePreview();
+      });
+    } else {
+      // callout
+      container.innerHTML = `
+        <div class="micro-form-grid-2">
+          <div class="micro-form-group">
+            <label for="microCalloutVariant">Banner Style</label>
+            <select id="microCalloutVariant" class="tool-modal-input">
+              <option value="info" ${data.variant === 'info' ? 'selected' : ''}>Info (Blue)</option>
+              <option value="tip" ${data.variant === 'tip' ? 'selected' : ''}>Study Tip (Green)</option>
+              <option value="warning" ${data.variant === 'warning' ? 'selected' : ''}>Important (Amber)</option>
+              <option value="deadline" ${data.variant === 'deadline' ? 'selected' : ''}>Deadline Alert (Pink)</option>
+            </select>
+          </div>
+          <div class="micro-form-group">
+            <label for="microCalloutIcon">Icon / Emoji</label>
+            <input type="text" id="microCalloutIcon" class="tool-modal-input" maxlength="8" value="${this.escapeHtml(data.icon)}" />
+          </div>
+        </div>
+        <div class="micro-form-group">
+          <label for="microCalloutTitle">Title</label>
+          <input type="text" id="microCalloutTitle" class="tool-modal-input" maxlength="140" placeholder="e.g. Important Announcement" value="${this.escapeHtml(data.title)}" />
+        </div>
+        <div class="micro-form-group">
+          <label for="microCalloutBody">Message</label>
+          <textarea id="microCalloutBody" class="tool-modal-input micro-textarea" rows="3" maxlength="1500" placeholder="Announcement details...">${this.escapeHtml(data.body)}</textarea>
+        </div>
+      `;
+      const variantSel = container.querySelector('#microCalloutVariant');
+      const iconInp = container.querySelector('#microCalloutIcon');
+      variantSel?.addEventListener('change', () => {
+        const meta = CALLOUT_VARIANTS[variantSel.value];
+        if (meta && iconInp) {
+          iconInp.value = meta.defaultIcon;
+        }
+      });
+    }
+
+    container.querySelectorAll('input, textarea, select').forEach(el => {
+      el.addEventListener('input', () => this.updateMicroLivePreview());
+      el.addEventListener('change', () => this.updateMicroLivePreview());
+    });
+  }
+
+  collectMicroComponentFormData(componentType) {
+    const c = this.microComponentFieldsContainer;
+    if (!c) return getDefaultMicroComponentData(componentType);
+
+    if (componentType === 'divider') {
+      return normalizeMicroComponentData('divider', {
+        style: c.querySelector('#microDivStyle')?.value,
+        spacing: c.querySelector('#microDivSpacing')?.value,
+        label: c.querySelector('#microDivLabel')?.value,
+        color: c.querySelector('#microDivColor')?.value,
+        thickness: c.querySelector('#microDivThickness')?.value
+      });
+    }
+    if (componentType === 'text-block') {
+      return normalizeMicroComponentData('text-block', {
+        heading: c.querySelector('#microTextHeading')?.value,
+        body: c.querySelector('#microTextBody')?.value,
+        align: c.querySelector('#microTextAlign')?.value,
+        size: c.querySelector('#microTextSize')?.value,
+        tone: c.querySelector('#microTextTone')?.value
+      });
+    }
+    if (componentType === 'countdown') {
+      return normalizeMicroComponentData('countdown', {
+        title: c.querySelector('#microCdTitle')?.value,
+        targetDate: c.querySelector('#microCdTarget')?.value,
+        accent: c.querySelector('#microCdAccent')?.value,
+        expiredText: c.querySelector('#microCdExpired')?.value
+      });
+    }
+    if (componentType === 'faq') {
+      const items = [];
+      c.querySelectorAll('#microFaqRows .micro-repeater-card').forEach(row => {
+        const q = row.querySelector('.micro-faq-q-input')?.value?.trim() || '';
+        const a = row.querySelector('.micro-faq-a-input')?.value?.trim() || '';
+        if (q || a) items.push({ q, a });
+      });
+      return normalizeMicroComponentData('faq', {
+        title: c.querySelector('#microFaqTitle')?.value,
+        items
+      });
+    }
+    if (componentType === 'link-buttons') {
+      const items = [];
+      c.querySelectorAll('#microLinkRows .micro-repeater-card').forEach(row => {
+        const label = row.querySelector('.micro-link-label-input')?.value?.trim() || '';
+        const url = row.querySelector('.micro-link-url-input')?.value?.trim() || '';
+        const icon = row.querySelector('.micro-link-icon-input')?.value?.trim() || '🔗';
+        const color = row.querySelector('.micro-link-color-input')?.value || '#014e62';
+        if (label) items.push({ label, url, icon, color });
+      });
+      return normalizeMicroComponentData('link-buttons', {
+        title: c.querySelector('#microLinksTitle')?.value,
+        layout: c.querySelector('#microLinksLayout')?.value,
+        items
+      });
+    }
+    return normalizeMicroComponentData('callout', {
+      variant: c.querySelector('#microCalloutVariant')?.value,
+      icon: c.querySelector('#microCalloutIcon')?.value,
+      title: c.querySelector('#microCalloutTitle')?.value,
+      body: c.querySelector('#microCalloutBody')?.value
+    });
+  }
+
+  updateMicroLivePreview() {
+    if (!this.microComponentLivePreview) return;
+    const type = this._microModalCtx?.componentType || 'divider';
+    const data = this.collectMicroComponentFormData(type);
+    const isBoardLevel = (this.microPlacementSelect?.value || '').startsWith('board:');
+    this.microComponentLivePreview.innerHTML = renderMicroComponentInnerHtml(type, data, { isBoardLevel });
+    this.refreshCountdownDisplays();
+  }
+
+  async saveMicroComponentModal() {
+    if (!this.requireAuth('save components')) return;
+    const ctx = this._microModalCtx;
+    const componentType = ctx.componentType;
+    const data = this.collectMicroComponentFormData(componentType);
+    const placement = this.microPlacementSelect?.value || '';
+    const fullWidth = this.microFullWidthCheckbox?.checked ?? true;
+    const summaryTitle = getMicroComponentSummaryTitle(componentType, data);
+
+    const isTargetBoard = placement.startsWith('board:');
+    const targetAfterSectionId = isTargetBoard
+      ? (placement === 'board:top' ? null : placement.slice('board:'.length))
+      : null;
+    const targetSectionId = !isTargetBoard && placement.startsWith('section:')
+      ? placement.slice('section:'.length)
+      : (this.state.sections?.[0]?.id || null);
+
+    if (isTargetBoard && !this.isBoardOwner()) {
+      this.showToast('Only the board owner can place board-level blocks');
+      return;
+    }
+
+    // Remove previous item if switching scope between section card <-> board block
+    if (ctx.mode === 'edit-card' && isTargetBoard && ctx.cardId) {
+      const found = this.findCardAndSection(ctx.cardId);
+      if (found) {
+        found.section.cards = found.section.cards.filter(c => c.id !== ctx.cardId);
+        if (this.backend && this.backend.isConnected) {
+          this.backend.deletePost(ctx.cardId);
+        }
+      }
+    } else if (ctx.mode === 'edit-board-block' && !isTargetBoard && ctx.blockId) {
+      this.state.settings.boardBlocks = this.getBoardBlocks().filter(b => b.id !== ctx.blockId);
+      if (this.isBoardOwner()) this.syncSettingsToCloud();
+    }
+
+    if (isTargetBoard) {
+      const blocks = this.ensureBoardBlocksArray();
+      if (ctx.mode === 'edit-board-block' && ctx.blockId) {
+        const existing = blocks.find(b => b.id === ctx.blockId);
+        if (existing) {
+          existing.componentType = componentType;
+          existing.data = data;
+          existing.afterSectionId = targetAfterSectionId;
+        } else {
+          blocks.push({
+            id: 'blk-' + Date.now(),
+            componentType,
+            data,
+            afterSectionId: targetAfterSectionId,
+            createdAt: new Date().toISOString()
+          });
+        }
+      } else {
+        blocks.push({
+          id: 'blk-' + Date.now(),
+          componentType,
+          data,
+          afterSectionId: targetAfterSectionId,
+          createdAt: new Date().toISOString()
+        });
+      }
+
+      this.saveState();
+      this.closeMicroComponentModal();
+      this.renderBoard();
+      if (this.isBoardOwner()) this.syncSettingsToCloud();
+      this.showToast(`Saved board block: ${summaryTitle}`);
+      return;
+    }
+
+    // Target is inside a section as a special post card
+    const targetSection = (this.state.sections || []).find(s => s.id === targetSectionId) || this.state.sections?.[0];
+    if (!targetSection) {
+      this.showToast('No section found on this board');
+      return;
+    }
+
+    if (ctx.mode === 'edit-card' && ctx.cardId) {
+      const found = this.findCardAndSection(ctx.cardId);
+      if (found) {
+        const { card, section: oldSection } = found;
+        card.title = summaryTitle;
+        card.type = 'micro-component';
+        card.attachment = { type: 'micro-component', componentType, data, fullWidth };
+        if (oldSection.id !== targetSection.id) {
+          oldSection.cards = oldSection.cards.filter(c => c.id !== card.id);
+          targetSection.cards.push(card);
+        }
+        this.saveState();
+        this.closeMicroComponentModal();
+        this.renderBoard();
+        this.showToast(`Updated ${summaryTitle}`);
+        if (this.backend && this.backend.isConnected) {
+          this.backend.updatePost(card, targetSection.id);
+        }
+        return;
+      }
+    }
+
+    const authUserId = this.backend?.getValidAuthUserId ? this.backend.getValidAuthUserId() : null;
+    const authorName = this.backend?.currentUser?.name || 'Anonymous';
+    const newCard = {
+      id: 'card-' + Date.now(),
+      title: summaryTitle,
+      body: '',
+      authorId: authUserId,
+      authorName,
+      pinned: false,
+      color: 'white',
+      type: 'micro-component',
+      attachment: {
+        type: 'micro-component',
+        componentType,
+        data,
+        fullWidth
+      },
+      reactions: 0,
+      hasReacted: false,
+      createdAt: new Date().toISOString()
+    };
+
+    if (this.state.settings?.newPostPosition === 'first') {
+      targetSection.cards.unshift(newCard);
+    } else {
+      targetSection.cards.push(newCard);
+    }
+
+    this.saveState();
+    this.closeMicroComponentModal();
+    this.renderBoard();
+    this.showToast(`Added ${summaryTitle} to ${targetSection.title}`);
+
+    if (this.backend && this.backend.isConnected) {
+      this.backend.createPost(newCard, targetSection.id);
+    }
   }
 
   escapeHtml(str) {

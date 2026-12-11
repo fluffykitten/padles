@@ -194,6 +194,66 @@ export const TOOL_GROUPS = [
         "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"fill-current\" viewBox=\"0 0 32 32\" height=\"24\" width=\"24\" aria-hidden=\"true\" alt=\"\" style=\"overflow: visible;\"><path d=\"M16 2.667c-5.143 0-9.333 4.19-9.333 9.333 0 2.309.848 4.429 2.24 6.057v.001h.001s3.859 4.519 5.292 5.887c.999.953 2.6.953 3.6 0 1.62-1.545 5.292-5.885 5.294-5.888l.001-.003a9.3 9.3 0 0 0 2.238-6.055c0-5.143-4.19-9.333-9.333-9.333zm0 2A7.32 7.32 0 0 1 23.333 12a7.3 7.3 0 0 1-1.76 4.758v.001h-.001s-3.817 4.465-5.152 5.738a.587.587 0 0 1-.84 0c-1.103-1.052-5.151-5.736-5.154-5.739l-.001-.003A7.28 7.28 0 0 1 8.667 12 7.32 7.32 0 0 1 16 4.667M16 8c-1.25 0-2.314.505-2.997 1.273S12 11.027 12 12s.319 1.958 1.003 2.727S14.75 16 16 16s2.314-.505 2.997-1.273S20 12.973 20 12s-.319-1.958-1.003-2.727S17.25 8 16 8m0 2c.75 0 1.186.245 1.503.602S18 11.473 18 12s-.181 1.042-.497 1.398c-.317.356-.753.602-1.503.602s-1.186-.245-1.503-.602C14.18 13.042 14 12.527 14 12s.181-1.042.497-1.398C14.814 10.246 15.25 10 16 10m-7.486 9.628c-3.03.875-5.181 2.341-5.181 4.372 0 3.501 6.372 5.333 12.667 5.333S28.667 27.501 28.667 24c0-2.031-2.15-3.495-5.178-4.371-.385.437-.913 1.034-1.493 1.681 2.951.694 4.672 1.817 4.672 2.69 0 1.359-4.155 3.333-10.667 3.333S5.334 25.359 5.334 24c0-.873 1.724-1.999 4.68-2.693-.578-.643-1.109-1.24-1.499-1.68z\"></path></svg>"
       }
     ]
+  },
+  {
+    "id": "components",
+    "color": "canary",
+    "tools": [
+      {
+        "id": "component-divider",
+        "name": "Divider",
+        "testid": "contentPickerSourceDividerButton",
+        "ariaLabel": "Add a divider block",
+        "colorClass": "canary",
+        "isNew": true,
+        "svg": "<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\"><line x1=\"3\" y1=\"12\" x2=\"21\" y2=\"12\"/><polyline points=\"8 7 12 3 16 7\"/><polyline points=\"8 17 12 21 16 17\"/></svg>"
+      },
+      {
+        "id": "component-text-block",
+        "name": "Text block",
+        "testid": "contentPickerSourceTextBlockButton",
+        "ariaLabel": "Add a standalone text block",
+        "colorClass": "canary",
+        "isNew": true,
+        "svg": "<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"4 7 4 4 20 4 20 7\"/><line x1=\"9\" y1=\"20\" x2=\"15\" y2=\"20\"/><line x1=\"12\" y1=\"4\" x2=\"12\" y2=\"20\"/></svg>"
+      },
+      {
+        "id": "component-countdown",
+        "name": "Countdown",
+        "testid": "contentPickerSourceCountdownButton",
+        "ariaLabel": "Add a countdown timer",
+        "colorClass": "canary",
+        "isNew": true,
+        "svg": "<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"13\" r=\"8\"/><polyline points=\"12 9 12 13 15 15\"/><line x1=\"9\" y1=\"2\" x2=\"15\" y2=\"2\"/></svg>"
+      },
+      {
+        "id": "component-faq",
+        "name": "FAQ",
+        "testid": "contentPickerSourceFaqButton",
+        "ariaLabel": "Add an FAQ accordion",
+        "colorClass": "canary",
+        "isNew": true,
+        "svg": "<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><line x1=\"12\" y1=\"17\" x2=\"12.01\" y2=\"17\"/></svg>"
+      },
+      {
+        "id": "component-link-buttons",
+        "name": "Link buttons",
+        "testid": "contentPickerSourceLinkButtonsButton",
+        "ariaLabel": "Add quick link buttons",
+        "colorClass": "canary",
+        "isNew": true,
+        "svg": "<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"6\" rx=\"3\"/><rect x=\"3\" y=\"13\" width=\"18\" height=\"6\" rx=\"3\"/></svg>"
+      },
+      {
+        "id": "component-callout",
+        "name": "Callout",
+        "testid": "contentPickerSourceCalloutButton",
+        "ariaLabel": "Add a callout banner",
+        "colorClass": "canary",
+        "isNew": true,
+        "svg": "<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.1\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9\"/><path d=\"M13.73 21a2 2 0 0 1-3.46 0\"/></svg>"
+      }
+    ]
   }
 ];
 
